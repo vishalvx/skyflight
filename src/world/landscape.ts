@@ -2,10 +2,13 @@ import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMateria
 import { PALETTES, type SeasonPalette } from '../rules/season';
 import { hash2, terrainHeight, WATER_LEVEL } from './terrain';
 import { lerpRgb, toColor } from './colors';
+import { DETAIL_MEAN, loadTexture } from './detail';
 import type { Rgb } from '../rules/time';
 
 const CELL = 24;
 const GRID = 120;
+/** Metres one tile of the ground grain covers. */
+const GROUND_TILE = 36;
 export const VIEW_SPAN = CELL * GRID;
 /** Triangles in the ground mesh, which is always fully drawn. */
 export const TERRAIN_TRIANGLES = GRID * GRID * 2;
@@ -30,6 +33,8 @@ export class Landscape {
   private readonly heights = new Float32Array((GRID + 1) * (GRID + 1));
   private readonly colorAttr: BufferAttribute;
   private readonly posAttr: BufferAttribute;
+  private readonly normalAttr: BufferAttribute;
+  private readonly uvAttr: BufferAttribute;
   private cellX = Number.NaN;
   private cellZ = Number.NaN;
   private palette: SeasonPalette = PALETTES.summer;
@@ -54,9 +59,13 @@ export class Landscape {
     this.posAttr = new BufferAttribute(pos, 3);
     this.colorAttr = new BufferAttribute(new Float32Array(n * n * 3), 3);
     this.terrainGeo.setAttribute('position', this.posAttr);
+    this.normalAttr = new BufferAttribute(new Float32Array(n * n * 3), 3);
+    this.uvAttr = new BufferAttribute(new Float32Array(n * n * 2), 2);
     this.terrainGeo.setAttribute('color', this.colorAttr);
+    this.terrainGeo.setAttribute('normal', this.normalAttr);
+    this.terrainGeo.setAttribute('uv', this.uvAttr);
     this.terrainGeo.setIndex(idx);
-    this.terrain = new Mesh(this.terrainGeo, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.terrain = new Mesh(this.terrainGeo, this.groundMaterial());
     this.terrain.frustumCulled = false;
 
     const waterGeo = new PlaneGeometry(VIEW_SPAN, VIEW_SPAN, 1, 1).rotateX(-Math.PI / 2);
@@ -67,6 +76,14 @@ export class Landscape {
     this.water.frustumCulled = false;
 
     this.group.add(this.terrain, this.water);
+  }
+
+  /** Smooth-shaded hills with fine grain and relief from CC0 photographs; the grain averages 1 once scaled, so the season colours stay. */
+  private groundMaterial(): MeshLambertMaterial {
+    const m = new MeshLambertMaterial({ vertexColors: true, map: loadTexture('ground-detail.webp'), normalMap: loadTexture('ground-normal.webp') });
+    m.color.setScalar(1 / DETAIL_MEAN);
+    m.normalScale.set(0.9, 0.9);
+    return m;
   }
 
   /** The palette is shown as given; callers blend between seasons for a gradual change. */
@@ -93,6 +110,7 @@ export class Landscape {
     this.cellZ = cz;
     const n = GRID + 1;
     const pos = this.posAttr.array as Float32Array;
+    const uv = this.uvAttr.array as Float32Array;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const wx = cx + (i - GRID / 2) * CELL;
@@ -103,8 +121,29 @@ export class Landscape {
         pos[k * 3] = wx;
         pos[k * 3 + 1] = h;
         pos[k * 3 + 2] = wz;
+        uv[k * 2] = wx / GROUND_TILE;
+        uv[k * 2 + 1] = wz / GROUND_TILE;
       }
     }
+    // Slopes from the neighbouring heights, so the hills shade smoothly instead of in facets.
+    const nrm = this.normalAttr.array as Float32Array;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const hx = this.heights[j * n + Math.min(i + 1, n - 1)]! - this.heights[j * n + Math.max(i - 1, 0)]!;
+        const hz = this.heights[Math.min(j + 1, n - 1) * n + i]! - this.heights[Math.max(j - 1, 0) * n + i]!;
+        const run = CELL * (Math.min(i + 1, n - 1) - Math.max(i - 1, 0));
+        const runZ = CELL * (Math.min(j + 1, n - 1) - Math.max(j - 1, 0));
+        const nx = -hx / run;
+        const nz = -hz / runZ;
+        const len = Math.hypot(nx, 1, nz);
+        const k = (j * n + i) * 3;
+        nrm[k] = nx / len;
+        nrm[k + 1] = 1 / len;
+        nrm[k + 2] = nz / len;
+      }
+    }
+    this.normalAttr.needsUpdate = true;
+    this.uvAttr.needsUpdate = true;
     this.posAttr.needsUpdate = true;
     this.terrainGeo.computeBoundingSphere();
   }

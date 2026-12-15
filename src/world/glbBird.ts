@@ -36,9 +36,12 @@ export class GlbBird {
   private readonly flapAction: AnimationAction;
   private readonly poseAction: AnimationAction;
   private readonly body: Object3D;
+  /** Seconds one beat of the flap clip takes at playback speed 1. */
+  readonly beatSeconds: number;
 
   constructor(scene: Object3D, clip: AnimationClip, def: AnimalDef) {
     this.body = scene;
+    this.beatSeconds = clip.duration;
     this.mixer = new AnimationMixer(scene);
     this.flapAction = this.mixer.clipAction(clip);
     this.flapAction.setLoop(LoopRepeat, Infinity).play();

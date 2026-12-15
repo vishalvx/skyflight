@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { NodeIO } from '@gltf-transform/core';
@@ -22,6 +22,7 @@ interface Entry {
 
 const root = join(import.meta.dirname, '..');
 const manifest: Entry[] = JSON.parse(readFileSync(join(root, 'assets', 'models.json'), 'utf8'));
+const textures: Array<Entry & { normal?: boolean }> = JSON.parse(readFileSync(join(root, 'assets', 'textures.json'), 'utf8'));
 const credits = readFileSync(join(root, 'CREDITS.md'), 'utf8');
 const file = (name: string) => join(root, 'public', 'models', `${name}.glb`);
 
@@ -52,15 +53,28 @@ describe('model credits', () => {
     }
   });
 
+  it('names each shipped texture with its author, link and licence in CREDITS.md', () => {
+    for (const t of textures) {
+      const row = credits.split('\n').find((l: string) => l.includes(`public/textures/${t.name}-detail.webp`));
+      expect(row, `${t.name} has a CREDITS.md row`).toBeDefined();
+      expect(row).toContain(t.title);
+      expect(row).toContain(t.author);
+      expect(row).toContain(t.page);
+      expect(row).toContain('CC0 1.0');
+      statSync(join(root, 'public', 'textures', `${t.name}-detail.webp`));
+      if (t.normal) statSync(join(root, 'public', 'textures', `${t.name}-normal.webp`));
+    }
+  });
+
   it('uses only licences that allow free use with the credit given', () => {
-    for (const m of manifest) expect(['CC0 1.0', 'CC BY 3.0'], m.name).toContain(m.licence);
+    for (const m of [...manifest, ...textures]) expect(['CC0 1.0', 'CC BY 3.0'], m.name).toContain(m.licence);
   });
 });
 
 // The brief: "≤15 MB total model download", "textures ≤1024".
 describe('shipped models', () => {
   it('stay far under the 15 MB download budget even if every model is fetched', () => {
-    const bytes = manifest.reduce((sum, m) => sum + statSync(file(m.name)).size, 0);
+    const bytes = manifest.reduce((sum, m) => sum + statSync(file(m.name)).size, 0) + readdirSync(join(root, 'public', 'textures')).reduce((sum, f) => sum + statSync(join(root, 'public', 'textures', f)).size, 0);
     expect(bytes).toBeLessThan(15 * 1024 * 1024);
   });
 

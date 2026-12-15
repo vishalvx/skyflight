@@ -1,5 +1,6 @@
 import './style.css';
 import { animalById } from './animals';
+import { AirEngine } from './audio/air';
 import { MusicEngine } from './audio/music';
 import * as focus from './focus';
 import { initialFlight, stepFlight, type FlightInput, type FlightState } from './flight';
@@ -17,8 +18,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const settings: Settings = loadSettings();
 const canvas = $<HTMLCanvasElement>('sky');
 const music = new MusicEngine();
+const air = new AirEngine();
 music.preset(settings.music);
 music.setVolume(settings.volume_percent);
+air.setVolume(settings.volume_percent);
 
 let world: World;
 try {
@@ -101,6 +104,7 @@ const hud = new Hud($('hud'), settings, {
   onVolume(percent) {
     settings.volume_percent = percent;
     music.setVolume(percent);
+    air.setVolume(percent);
     persist();
   },
   onFocusMinutes(minutes) {
@@ -138,6 +142,7 @@ window.setInterval(() => {
 
 window.addEventListener('keydown', (e) => {
   music.unlock();
+  air.unlock();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const action = KEY_ACTIONS[e.code];
   if (action) {
@@ -153,7 +158,10 @@ window.addEventListener('keyup', (e) => {
   if (action) keys.delete(action);
 });
 window.addEventListener('blur', () => keys.clear());
-window.addEventListener('pointerdown', () => music.unlock());
+window.addEventListener('pointerdown', () => {
+  music.unlock();
+  air.unlock();
+});
 
 // ── Label ───────────────────────────────────────────────────────────────────
 const labelEl = $('scene-label');
@@ -192,6 +200,7 @@ function frame(ts: number): void {
   flight = stepFlight(flight, input, surfaceHeight, dt);
   world.update(dt, flight, { time: settings.time, season: settings.season, view: settings.view, animal: settings.bird }, new Date(), input.effort);
   world.render();
+  air.update(dt, world.airState(flight));
   if (stats) stats.frame(elapsed, world.frameInfo);
   labelClock += dt;
   if (labelClock > 2 && Math.abs(shownHour - world.shownHour) > 0.02) {
@@ -209,5 +218,9 @@ function stopLoop(): void {
   cancelAnimationFrame(raf);
   raf = 0;
 }
-document.addEventListener('visibilitychange', () => (document.hidden ? stopLoop() : startLoop()));
+document.addEventListener('visibilitychange', () => {
+  air.setPaused(document.hidden);
+  if (document.hidden) stopLoop();
+  else startLoop();
+});
 if (!document.hidden) startLoop();

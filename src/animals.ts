@@ -14,6 +14,8 @@ export interface AnimalDef {
   flapRate: number;
   /** 0 flaps constantly, 1 glides most of the time. */
   glide: number;
+  /** How far behind the bird the third-person camera sits, in metres; longer-bodied birds need more room to fit the frame. */
+  follow: number;
   tail: 'fork' | 'short' | 'fan';
   colors: { body: string; belly: string; beak: string; head?: string; wingTip?: string; wing: string };
   /** The textured model file in public/models, loaded only while this animal is the one flown. */
@@ -31,6 +33,7 @@ export interface AnimalDef {
 export const ANIMALS: readonly AnimalDef[] = [
   {
     id: 'hawk',
+    follow: 12,
     label: 'Hawk',
     wingSpan: 8,
     neck: 0,
@@ -42,6 +45,7 @@ export const ANIMALS: readonly AnimalDef[] = [
   },
   {
     id: 'eagle',
+    follow: 13,
     label: 'Eagle',
     wingSpan: 10,
     neck: 0,
@@ -53,6 +57,7 @@ export const ANIMALS: readonly AnimalDef[] = [
   },
   {
     id: 'parrot',
+    follow: 17,
     label: 'Parrot',
     wingSpan: 6,
     neck: 0,

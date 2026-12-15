@@ -9,6 +9,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  type MeshLambertMaterial,
   OrthographicCamera,
   PlaneGeometry,
   Quaternion,
@@ -18,6 +19,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Season } from '../rules/season';
+import { addRockGrain, loadTexture } from './detail';
 import { flattenStatic, loadModel, type StaticModel } from './models';
 import { hash2, terrainHeight, WATER_LEVEL } from './terrain';
 
@@ -209,8 +211,10 @@ interface Site {
 function treeSite(ci: number, cj: number, camX: number, camZ: number): Site | null {
   const x = (ci + 0.15 + 0.7 * hash2(ci, cj, 1)) * TREE_CELL;
   const z = (cj + 0.15 + 0.7 * hash2(ci, cj, 2)) * TREE_CELL;
-  const forest = 0.5 + 0.5 * Math.sin(x * 0.006 + 1) * Math.sin(z * 0.0055 + 2);
-  if (hash2(ci, cj, 3) > 0.08 + 0.6 * forest) return null;
+  // Woods and clearings: two scales of noise make dense stands with open meadows between, as real trees grow, not an even sprinkle.
+  const woods = 0.5 + 0.5 * Math.sin(x * 0.006 + 1) * Math.sin(z * 0.0055 + 2) + 0.18 * Math.sin(x * 0.021 + 4) * Math.sin(z * 0.019 + 1);
+  const forest = Math.min(1, Math.max(0, (woods - 0.4) / 0.35));
+  if (hash2(ci, cj, 3) > 0.025 + 0.8 * forest) return null;
   const h = terrainHeight(x, z);
   if (h < 2.5 || h > 95) return null;
   if (Math.abs(terrainHeight(x + 5, z) - h) > 6 || Math.abs(terrainHeight(x, z + 5) - h) > 6) return null;
@@ -508,6 +512,7 @@ export class Nature {
       let p = this.mountainPools.get(f);
       if (!p) {
         p = new Pool(this.models.get(f)!, MOUNTAIN_COUNT, this.ring);
+        for (const m of p.meshes) addRockGrain(m.material as MeshLambertMaterial, loadTexture('rock-detail.webp'), 60);
         this.mountainPools.set(f, p);
       }
       p.begin();

@@ -53,6 +53,17 @@ Changes made to every model for this project: the file was shrunk with [glTF-Tra
 | Cloud | [Quaternius](https://poly.pizza/u/Quaternius) | <https://poly.pizza/m/KdFNOVn1Gf> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cloud.glb` |
 | Water lilies | [Poly by Google](https://poly.pizza/u/Poly%20by%20Google) | <https://poly.pizza/m/birD7XV2A44> | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `public/models/lilies.glb` |
 
+## Ground and rock textures
+
+Photographed surfaces from [Poly Haven](https://polyhaven.com), used as a fine grain (and, for the ground, a relief map) on top of the hills and mountains. `npm run textures` rebuilds `public/textures` from `assets/textures.json`: each picture is reduced to grey grain at 1024 px and stored as WebP.
+
+| Texture | Author | Source | Licence | Files |
+| --- | --- | --- | --- | --- |
+| Aerial Grass Rock | [Rob Tuytel](https://polyhaven.com/all?a=Rob%20Tuytel) | <https://polyhaven.com/a/aerial_grass_rock> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/textures/ground-detail.webp`, `public/textures/ground-normal.webp` |
+| Aerial Rocks 02 | [Rob Tuytel](https://polyhaven.com/all?a=Rob%20Tuytel) | <https://polyhaven.com/a/aerial_rocks_02> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/textures/rock-detail.webp` |
+
 ## Software
 
 [three.js](https://threejs.org) (MIT) draws the scene and loads the models, including its meshopt decoder from [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT). [glTF-Transform](https://gltf-transform.dev) (MIT) and [sharp](https://sharp.pixelplumbing.com) (Apache-2.0) are used only to prepare the model files at build time.
+
+The sound of the air (wind, wing beats, leaf rustle, bird calls) and the music are made live in the page with Web Audio; there are no recordings.
