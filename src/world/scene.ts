@@ -11,7 +11,13 @@ import { Sky } from './sky';
 import { surfaceHeight } from './terrain';
 
 const TPP_FOV = 62;
-const FPP_FOV = 78;
+const FPP_FOV = 84;
+/** How far the first-person wings are swept back, so they sit at the lower sides of the view as a bird's would. */
+const VIEW_WING_SWEEP = 0.62;
+/** Half the gap between the first-person shoulders, in wing-model units; a bird's wings start well apart from its line of sight. */
+const VIEW_SHOULDER = 2.4;
+/** Stretches the first-person wings front to back so their top surface reads at this close range. */
+const VIEW_CHORD = 1.9;
 const SEASON_FADE_SECONDS = 1.6;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -70,7 +76,7 @@ export class World {
     this.bird.group.rotation.order = 'YXZ';
     this.scene.add(this.bird.group);
     if (this.viewWings) this.viewGroup.remove(this.viewWings.group);
-    this.viewWings = buildWings(this.animal);
+    this.viewWings = buildWings(this.animal, VIEW_WING_SWEEP, VIEW_SHOULDER);
     this.viewGroup.add(this.viewWings.group);
     this.layoutViewWings();
   }
@@ -92,15 +98,21 @@ export class World {
     this.layoutViewWings();
   }
 
-  /** Puts the first-person wing tips at the left and right screen edges at any window shape. */
+  /**
+   * Places the first-person wings so their tips reach the left and right screen edges
+   * at any window shape. The tips sit `tipDepth` ahead of the eye; the shoulders are
+   * pulled forward by however far the swept-back wing reaches behind them.
+   */
   private layoutViewWings(): void {
     if (!this.viewWings) return;
-    const d = 2.6;
-    const halfWidth = d * Math.tan(MathUtils.degToRad(FPP_FOV) / 2) * this.camera.aspect;
-    const reach = 0.5 + this.animal.wingSpan * 0.98;
-    const k = (halfWidth * 0.96) / reach;
-    this.viewGroup.scale.setScalar(k);
-    this.viewGroup.position.set(0, -d * 0.5, -d);
+    const tipDepth = 3.2;
+    const tanHalfWidth = Math.tan(MathUtils.degToRad(FPP_FOV) / 2) * this.camera.aspect;
+    const reach = VIEW_SHOULDER + this.animal.wingSpan * 0.98;
+    const tipX = tipDepth * tanHalfWidth * 0.93;
+    const k = tipX / (reach * Math.cos(VIEW_WING_SWEEP));
+    const shoulderZ = -(tipDepth + reach * Math.sin(VIEW_WING_SWEEP) * k * VIEW_CHORD);
+    this.viewGroup.scale.set(k, k, k * VIEW_CHORD);
+    this.viewGroup.position.set(0, -tipDepth * 0.46, shoulderZ);
   }
 
   setSeasonTarget(setting: SeasonSetting, now: Date): void {
@@ -127,7 +139,8 @@ export class World {
     b.rotation.set(flight.pitch, flight.yaw, flight.roll);
     const pose = wingPose(this.animal, this.clock, climbEffort);
     this.bird.wings.pose(pose.lift, pose.bend);
-    this.viewWings.pose(pose.lift, pose.bend);
+    // Seen from the head the wings hang below the line of sight with a smaller beat, so their tops show.
+    this.viewWings.pose(pose.lift * 0.5 - 0.1, pose.bend * 0.6);
 
     // Camera between third person (0) and first person (1)
     const target = inputs.view === 'fpp' ? 1 : 0;

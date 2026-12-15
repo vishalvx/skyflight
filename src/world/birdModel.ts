@@ -43,7 +43,7 @@ export interface WingRig {
 }
 
 /** Both wings of an animal, shoulders at the origin, tips along +/- x. Used on the bird and for the first-person view. */
-export function buildWings(def: AnimalDef): WingRig {
+export function buildWings(def: AnimalDef, sweepBack = 0, shoulder = 0.5): WingRig {
   const group = new Group();
   const inner = def.wingSpan * 0.52;
   const outer = def.wingSpan * 0.48;
@@ -58,7 +58,9 @@ export function buildWings(def: AnimalDef): WingRig {
 
   for (const side of [-1, 1]) {
     const root = new Group();
-    root.position.set(side * 0.5, 0.1, -0.5);
+    root.position.set(side * shoulder, 0.1, -0.5);
+    // Mirrored so both wings sweep back (toward +z) by the same angle.
+    root.rotation.y = -side * sweepBack;
     const innerGeo = tris([
       [[0, 0, -chord * 0.4], [0, 0, chord * 0.7], [side * inner, 0, -chord * 0.1]],
       [[0, 0, chord * 0.7], [side * inner, 0, chord * 0.5], [side * inner, 0, -chord * 0.1]],
