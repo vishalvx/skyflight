@@ -49,8 +49,8 @@ export function buildWings(def: AnimalDef, sweepBack = 0, shoulder = 0.5): WingR
   const outer = def.wingSpan * 0.48;
   const wingMat = mat(def.colors.wing, 0.32);
   const tipMat = mat(def.colors.wingTip ?? def.colors.wing, def.colors.wingTip ? 0.1 : 0.32);
-  const sweep = def.id === 'swallow' ? 1.6 : def.id === 'eagle' ? 0.6 : 1.1;
-  const chord = def.id === 'swallow' ? 1.5 : def.id === 'eagle' ? 2.4 : 1.9;
+  const sweep = def.id === 'parrot' ? 1.4 : def.id === 'eagle' ? 0.6 : 0.9;
+  const chord = def.id === 'parrot' ? 1.6 : def.id === 'eagle' ? 2.4 : 2.1;
   const parts: Array<{ root: Group; tip: Group; side: number }> = [];
 
   const trailMat = mat(lighten(def.colors.wing, 0.28), 0.3);
@@ -161,13 +161,17 @@ export function buildBird(def: AnimalDef): BirdModel {
   return { group, body, wings };
 }
 
+/** How hard the wings work, 0 (gliding) to 1 (flapping): bursts of flapping between glides, and always while the climb key is held. */
+export function flappingAmount(def: AnimalDef, time: number, effort: number): number {
+  const burst = Math.sin(time * 0.55 + def.flapRate) * 0.5 + 0.5;
+  return Math.min(1, Math.max(effort, smooth((burst - def.glide * 0.8) * 4)));
+}
+
 /**
- * Wing pose over time. Flapping comes in bursts between glides; climbing keeps the wings working.
- * Returns the lift and bend angles for `WingRig.pose`.
+ * Wing pose of the procedural wings over time. Returns the lift and bend angles for `WingRig.pose`.
  */
 export function wingPose(def: AnimalDef, time: number, effort: number): { lift: number; bend: number } {
-  const burst = Math.sin(time * 0.55 + def.flapRate) * 0.5 + 0.5;
-  const flapping = Math.min(1, Math.max(effort, smooth((burst - def.glide * 0.8) * 4)));
+  const flapping = flappingAmount(def, time, effort);
   const phase = time * def.flapRate * Math.PI * 2;
   const glideLift = 0.14 + 0.03 * Math.sin(time * 1.1);
   const lift = glideLift + flapping * (Math.sin(phase) * 0.62 - 0.05);

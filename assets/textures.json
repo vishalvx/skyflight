@@ -1,0 +1,21 @@
+[
+  {
+    "name": "ground",
+    "title": "Aerial Grass Rock",
+    "author": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "page": "https://polyhaven.com/a/aerial_grass_rock",
+    "id": "aerial_grass_rock",
+    "use": "Fine grain and relief on the hills",
+    "normal": true
+  },
+  {
+    "name": "rock",
+    "title": "Aerial Rocks 02",
+    "author": "Rob Tuytel",
+    "licence": "CC0 1.0",
+    "page": "https://polyhaven.com/a/aerial_rocks_02",
+    "id": "aerial_rocks_02",
+    "use": "Fine grain on the mountains"
+  }
+]

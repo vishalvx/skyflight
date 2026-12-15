@@ -1,8 +1,8 @@
 # Skyflight
 
-A calm 3D flight over endless low-poly hills, lakes and trees, made to stay open in a browser tab while you focus. Steer a bird with the keyboard, pick the time of day and the season, put on some music, and run a focus timer that shows the minutes left in the tab title.
+A calm 3D flight over endless hills, lakes and woods of real 3D models, made to stay open in a browser tab while you focus. Fly as a hawk, eagle or parrot with the keyboard, pick the time of day and the season, put on some music, and run a focus timer that shows the minutes left in the tab title.
 
-![Third person: following behind a swallow over spring hills](docs/third-person.jpg)
+![Third person: following behind a hawk over spring hills](docs/third-person.jpg)
 
 ![First person: through the bird's eyes at evening in autumn](docs/first-person.jpg)
 
@@ -19,8 +19,10 @@ Other commands:
 
 ```sh
 npm run typecheck   # TypeScript check
-npm test            # unit tests (time-of-day, season, settings, focus timer, flight)
+npm test            # unit tests (time-of-day, season, settings, focus timer, flight, bird wing motion, seasonal models, credits and triangle budget)
 npm run build       # type check, then a production build into dist/
+npm run models      # rebuild public/models from assets/models.json (see below)
+npm run textures    # rebuild public/textures from assets/textures.json
 npm run preview     # serve the production build locally
 ```
 
@@ -34,14 +36,18 @@ Once the repository's Pages source is set to **GitHub Actions** (Settings, Pages
 | `↑` `↓` or `W` `S` | Climb or dive |
 | `V`, or the View buttons | Switch between third person (behind the bird) and first person (through its eyes) with a smooth camera move |
 | Time of day | **Live** follows your clock, with a smooth sunrise and sunset. **Morning**, **Afternoon**, **Evening**, **Night** are fixed |
-| Season | **Live** follows the month (northern hemisphere). **Spring** petals, **Summer** fireflies at night, **Autumn** leaves, **Winter** snow and pines |
-| Music | **Quiet**, **Calm** or **Lofi**, with a volume slider. The music is composed live in the page with Web Audio, so there are no audio files |
-| Bird | Swallow, crane or eagle |
+| Season | **Live** follows the month (northern hemisphere). **Spring** petals, **Summer** fireflies at night, **Autumn** leaves and orange trees, **Winter** snow, bare trees and snowy mountains |
+| Music | **Quiet**, **Calm** or **Lofi**, with a volume slider. **Quiet** has no music, only the sound of the air. The sound is made live in the page with Web Audio, so there are no audio files |
+| Bird | Hawk (textured, flaps and glides), eagle or parrot (lower detail) |
 | Focus | Pick 15, 25 or 50 minutes, then Start or Pause. The tab title shows the minutes left, and a soft chime sounds at the end |
 
-With no keys pressed the bird levels out and glides. It cannot fly into the ground or water.
+With no keys pressed the bird levels out and glides. Flight has basic physics, with no physics engine: speed stays between 9 and 24 m/s and settles at 14 m/s, climbing slows the bird and diving speeds it up, it banks at most 35 degrees into a turn, and a soft pull-up lifts it when it comes within 6 m of the ground or water. It does not collide with trees. The wings flap faster the steeper the climb and hold a glide pose in a dive.
 
 Your choices are saved in the browser and restored on the next visit. Browsers only allow sound after a click or key press, so music chosen in an earlier visit starts at your first one.
+
+## Air and sound
+
+Wind rises with speed, the wings whoosh with each beat, leaves hiss when the bird skims the ground, songbirds call in daylight outside winter, and the bird you fly calls now and then. Low clouds sit within the bird's reach: flying into one whites out the view and muffles the wind until the bird comes out the far side. The volume slider sets all of it; at zero nothing plays.
 
 ## Being kind to your computer
 
@@ -52,8 +58,15 @@ Your choices are saved in the browser and restored on the next visit. Browsers o
 
 - Vite and TypeScript; [Three.js](https://threejs.org) draws with WebGL; Web Audio makes the music and chime. No server and no sign-in.
 - `src/rules/` holds the plain rules for time of day (sky colours, sun and moon arcs) and season (month mapping, drifting effects, palettes). They have unit tests.
-- `src/animals.ts` is the list of animals you can fly as. Each is a row of data (speed, wing span, flap rate, colours); a new animal is another row, plus a model builder if its body is not a bird's.
-- `src/world/` is everything drawn: terrain and trees that stream in around the bird, sky, particles, the bird model and the camera.
+- `src/animals.ts` is the list of animals you can fly as. Each is a row of data (wing span, flap rate and the model file with its scale, glide pose and facing); a new animal is another row and another model.
+- `src/world/` is everything drawn: terrain that streams in around the bird, the nature models (`nature.ts`), sky, particles, the bird (`glbBird.ts`) and the camera. Only the bird in use is downloaded.
+- Trees, rocks, bushes, grass and flowers are drawn as instanced meshes: the full model within 300 m and a camera-facing picture of it beyond. Eight mountains ring the horizon.
+- The hills are smooth-shaded with a fine grain and relief from a CC0 photograph, and the mountains carry a rock grain; woods grow in stands with open meadows between.
+- Add `?stats` to the address to see triangles, draw calls and frame time in the corner. The busiest view is kept under 300,000 triangles.
 - `src/flight.ts` is the flight model, `src/focus.ts` the focus timer, `src/audio/music.ts` the music.
+
+## Models
+
+The 3D models are free models from [Poly Pizza](https://poly.pizza) (CC0 and CC BY 3.0); [CREDITS.md](CREDITS.md) names each one with its author, link and licence. `assets/models.json` lists them. `npm run models` downloads the originals into `.model-cache/` (not committed) and shrinks each into `public/models/` with [glTF-Transform](https://gltf-transform.dev): textures at most 1024 px as WebP, geometry compressed with meshopt, some trees simplified. The ground and rock textures come from [Poly Haven](https://polyhaven.com) (`npm run textures`). The models and textures together are under 3.5 MB.
 
 Pull requests run a type check, the unit tests and a build. There are no browser end-to-end tests in CI.

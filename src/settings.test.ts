@@ -16,7 +16,7 @@ describe('settings', () => {
   it('first-visit defaults are the prototype settings the captain submitted', () => {
     expect(loadSettings(memoryStorage())).toEqual({
       view: 'tpp',
-      bird: 'swallow',
+      bird: 'hawk',
       time: 'auto',
       season: 'auto',
       music: 'off',
@@ -42,5 +42,10 @@ describe('settings', () => {
       volume_percent: 100,
     });
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('a bird saved by the earlier prototype, which no longer exists, falls back to the hawk', () => {
+    expect(sanitizeSettings({ bird: 'swallow' }).bird).toBe('hawk');
+    expect(sanitizeSettings({ bird: 'crane' }).bird).toBe('hawk');
   });
 });

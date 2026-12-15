@@ -1,36 +1,17 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  CylinderGeometry,
-  Group,
-  IcosahedronGeometry,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshLambertMaterial,
-  MeshPhongMaterial,
-  PlaneGeometry,
-  Quaternion,
-  Vector3,
-  ConeGeometry,
-} from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PALETTES, type SeasonPalette, type Season } from '../rules/season';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry } from 'three';
+import { PALETTES, type SeasonPalette } from '../rules/season';
 import { hash2, terrainHeight, WATER_LEVEL } from './terrain';
-import { lerpRgb, toColor, hexRgb } from './colors';
+import { lerpRgb, toColor } from './colors';
+import { DETAIL_MEAN, loadTexture } from './detail';
 import type { Rgb } from '../rules/time';
 
 const CELL = 24;
 const GRID = 120;
+/** Metres one tile of the ground grain covers. */
+const GROUND_TILE = 36;
 export const VIEW_SPAN = CELL * GRID;
-
-const TREE_CELL = 34;
-const TREE_RADIUS = 20;
-const MAX_TREES = 1400;
-const BLOSSOM = hexRgb('f2b3c8');
-const PINE_GREEN = hexRgb('2f5d45');
-const TRUNK = hexRgb('5a4130');
+/** Triangles in the ground mesh, which is always fully drawn. */
+export const TERRAIN_TRIANGLES = GRID * GRID * 2;
 
 export function blendPalette(a: SeasonPalette, b: SeasonPalette, t: number): SeasonPalette {
   return {
@@ -44,22 +25,6 @@ export function blendPalette(a: SeasonPalette, b: SeasonPalette, t: number): Sea
   };
 }
 
-function pineGeometry(snow: boolean): BufferGeometry {
-  // Three stacked cones; the snow version is the upper part of each, slightly wider so it sits on top.
-  const tiers: Array<[number, number, number]> = [
-    [3.6, 5.2, 4.6],
-    [2.8, 4.6, 8],
-    [1.9, 4, 11.2],
-  ];
-  const parts = tiers.map(([r, h, y]) => {
-    if (!snow) return new ConeGeometry(r, h, 6, 1).translate(0, y, 0);
-    const cap = h * 0.55;
-    const rCap = r * (cap / h);
-    return new ConeGeometry(rCap * 1.04, cap * 1.01, 6, 1).translate(0, y + (h - cap) / 2 + 0.05, 0);
-  });
-  return mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
-}
-
 export class Landscape {
   readonly group = new Group();
   private readonly terrainGeo: BufferGeometry;
@@ -68,20 +33,12 @@ export class Landscape {
   private readonly heights = new Float32Array((GRID + 1) * (GRID + 1));
   private readonly colorAttr: BufferAttribute;
   private readonly posAttr: BufferAttribute;
-  private readonly round: InstancedMesh;
-  private readonly pine: InstancedMesh;
-  private readonly pineSnow: InstancedMesh;
-  private readonly trunk: InstancedMesh;
+  private readonly normalAttr: BufferAttribute;
+  private readonly uvAttr: BufferAttribute;
   private cellX = Number.NaN;
   private cellZ = Number.NaN;
-  private treeX = Number.NaN;
-  private treeZ = Number.NaN;
-  private treePines: boolean | null = null;
   private palette: SeasonPalette = PALETTES.summer;
-  private treeSeason: Season = 'summer';
-  private sites: TreeSite[] = [];
   private terrainDirty = true;
-  private treesDirty = true;
 
   constructor() {
     const n = GRID + 1;
@@ -102,9 +59,13 @@ export class Landscape {
     this.posAttr = new BufferAttribute(pos, 3);
     this.colorAttr = new BufferAttribute(new Float32Array(n * n * 3), 3);
     this.terrainGeo.setAttribute('position', this.posAttr);
+    this.normalAttr = new BufferAttribute(new Float32Array(n * n * 3), 3);
+    this.uvAttr = new BufferAttribute(new Float32Array(n * n * 2), 2);
     this.terrainGeo.setAttribute('color', this.colorAttr);
+    this.terrainGeo.setAttribute('normal', this.normalAttr);
+    this.terrainGeo.setAttribute('uv', this.uvAttr);
     this.terrainGeo.setIndex(idx);
-    this.terrain = new Mesh(this.terrainGeo, new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    this.terrain = new Mesh(this.terrainGeo, this.groundMaterial());
     this.terrain.frustumCulled = false;
 
     const waterGeo = new PlaneGeometry(VIEW_SPAN, VIEW_SPAN, 1, 1).rotateX(-Math.PI / 2);
@@ -114,25 +75,21 @@ export class Landscape {
     );
     this.water.frustumCulled = false;
 
-    const trunkGeo = new CylinderGeometry(0.5, 0.75, 4.4, 5).translate(0, 2.2, 0);
-    const roundGeo = new IcosahedronGeometry(4, 0).scale(1, 1.15, 1).translate(0, 7, 0);
-    this.trunk = new InstancedMesh(trunkGeo, new MeshLambertMaterial({ flatShading: true }), MAX_TREES);
-    this.round = new InstancedMesh(roundGeo, new MeshLambertMaterial({ flatShading: true }), MAX_TREES);
-    this.pine = new InstancedMesh(pineGeometry(false), new MeshLambertMaterial({ flatShading: true }), MAX_TREES);
-    this.pineSnow = new InstancedMesh(pineGeometry(true), new MeshLambertMaterial({ color: 0xf4f8fc, flatShading: true }), MAX_TREES);
-    for (const m of [this.trunk, this.round, this.pine, this.pineSnow]) {
-      m.frustumCulled = false;
-      m.count = 0;
-    }
-    this.group.add(this.terrain, this.water, this.trunk, this.round, this.pine, this.pineSnow);
+    this.group.add(this.terrain, this.water);
+  }
+
+  /** Smooth-shaded hills with fine grain and relief from CC0 photographs; the grain averages 1 once scaled, so the season colours stay. */
+  private groundMaterial(): MeshLambertMaterial {
+    const m = new MeshLambertMaterial({ vertexColors: true, map: loadTexture('ground-detail.webp'), normalMap: loadTexture('ground-normal.webp') });
+    m.color.setScalar(1 / DETAIL_MEAN);
+    m.normalScale.set(0.9, 0.9);
+    return m;
   }
 
   /** The palette is shown as given; callers blend between seasons for a gradual change. */
-  setPalette(p: SeasonPalette, season: Season): void {
+  setPalette(p: SeasonPalette): void {
     this.palette = p;
-    this.treeSeason = season;
     this.terrainDirty = true;
-    this.treesDirty = true;
   }
 
   update(x: number, z: number): void {
@@ -146,19 +103,6 @@ export class Landscape {
     }
     this.water.position.set(x, WATER_LEVEL, z);
     (this.water.material as MeshPhongMaterial).color.copy(toColor(this.palette.water));
-
-    const tx = Math.round(x / TREE_CELL);
-    const tz = Math.round(z / TREE_CELL);
-    if (tx !== this.treeX || tz !== this.treeZ || this.treePines !== this.palette.pines) {
-      this.treeX = tx;
-      this.treeZ = tz;
-      this.treePines = this.palette.pines;
-      this.rebuildTrees(tx, tz);
-      this.treesDirty = false;
-    } else if (this.treesDirty) {
-      this.tintTrees();
-      this.treesDirty = false;
-    }
   }
 
   private rebuildHeights(cx: number, cz: number): void {
@@ -166,6 +110,7 @@ export class Landscape {
     this.cellZ = cz;
     const n = GRID + 1;
     const pos = this.posAttr.array as Float32Array;
+    const uv = this.uvAttr.array as Float32Array;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         const wx = cx + (i - GRID / 2) * CELL;
@@ -176,8 +121,29 @@ export class Landscape {
         pos[k * 3] = wx;
         pos[k * 3 + 1] = h;
         pos[k * 3 + 2] = wz;
+        uv[k * 2] = wx / GROUND_TILE;
+        uv[k * 2 + 1] = wz / GROUND_TILE;
       }
     }
+    // Slopes from the neighbouring heights, so the hills shade smoothly instead of in facets.
+    const nrm = this.normalAttr.array as Float32Array;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const hx = this.heights[j * n + Math.min(i + 1, n - 1)]! - this.heights[j * n + Math.max(i - 1, 0)]!;
+        const hz = this.heights[Math.min(j + 1, n - 1) * n + i]! - this.heights[Math.max(j - 1, 0) * n + i]!;
+        const run = CELL * (Math.min(i + 1, n - 1) - Math.max(i - 1, 0));
+        const runZ = CELL * (Math.min(j + 1, n - 1) - Math.max(j - 1, 0));
+        const nx = -hx / run;
+        const nz = -hz / runZ;
+        const len = Math.hypot(nx, 1, nz);
+        const k = (j * n + i) * 3;
+        nrm[k] = nx / len;
+        nrm[k + 1] = 1 / len;
+        nrm[k + 2] = nz / len;
+      }
+    }
+    this.normalAttr.needsUpdate = true;
+    this.uvAttr.needsUpdate = true;
     this.posAttr.needsUpdate = true;
     this.terrainGeo.computeBoundingSphere();
   }
@@ -204,100 +170,4 @@ export class Landscape {
     }
     this.colorAttr.needsUpdate = true;
   }
-
-  private rebuildTrees(tx: number, tz: number): void {
-    const sites: TreeSite[] = [];
-    for (let j = -TREE_RADIUS; j <= TREE_RADIUS && sites.length < MAX_TREES; j++) {
-      for (let i = -TREE_RADIUS; i <= TREE_RADIUS && sites.length < MAX_TREES; i++) {
-        if (i * i + j * j > TREE_RADIUS * TREE_RADIUS) continue;
-        const site = treeSite(tx + i, tz + j);
-        if (site) sites.push(site);
-      }
-    }
-    this.sites = sites;
-
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const s = new Vector3();
-    const pos = new Vector3();
-    const up = new Vector3(0, 1, 0);
-    const pines = this.palette.pines;
-    let nRound = 0;
-    let nPine = 0;
-    sites.forEach((t, k) => {
-      q.setFromAxisAngle(up, t.turn);
-      s.set(t.scale, t.scale * t.stretch, t.scale);
-      pos.set(t.x, t.h - 0.3, t.z);
-      m.compose(pos, q, s);
-      this.trunk.setMatrixAt(k, m);
-      if (pines || t.pine) {
-        this.pine.setMatrixAt(nPine, m);
-        this.pineSnow.setMatrixAt(nPine++, m);
-      } else {
-        this.round.setMatrixAt(nRound++, m);
-      }
-    });
-    this.trunk.count = sites.length;
-    this.round.count = nRound;
-    this.pine.count = nPine;
-    this.pineSnow.count = nPine;
-    this.pineSnow.visible = pines;
-    for (const mesh of [this.trunk, this.round, this.pine, this.pineSnow]) mesh.instanceMatrix.needsUpdate = true;
-    this.tintTrees();
-  }
-
-  private tintTrees(): void {
-    const pines = this.palette.pines;
-    const c = new Color();
-    let nRound = 0;
-    let nPine = 0;
-    this.sites.forEach((t, k) => {
-      const v = t.shade;
-      toColor([TRUNK[0] * v, TRUNK[1] * v, TRUNK[2] * v], c);
-      this.trunk.setColorAt(k, c);
-      if (pines || t.pine) {
-        toColor([PINE_GREEN[0] * v, PINE_GREEN[1] * v, PINE_GREEN[2] * v], c);
-        this.pine.setColorAt(nPine++, c);
-      } else {
-        const base = this.treeSeason === 'spring' && t.blossom ? BLOSSOM : this.palette.leaf;
-        toColor([base[0] * v, base[1] * v, base[2] * v], c);
-        this.round.setColorAt(nRound++, c);
-      }
-    });
-    for (const mesh of [this.trunk, this.round, this.pine]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-}
-
-interface TreeSite {
-  x: number;
-  z: number;
-  h: number;
-  scale: number;
-  stretch: number;
-  turn: number;
-  shade: number;
-  pine: boolean;
-  blossom: boolean;
-}
-
-/** The tree standing in a grid cell, if any; the same cell always gives the same answer. */
-function treeSite(ci: number, cj: number): TreeSite | null {
-  const x = (ci + 0.15 + 0.7 * hash2(ci, cj, 1)) * TREE_CELL;
-  const z = (cj + 0.15 + 0.7 * hash2(ci, cj, 2)) * TREE_CELL;
-  const forest = 0.5 + 0.5 * Math.sin(x * 0.006 + 1) * Math.sin(z * 0.0055 + 2);
-  if (hash2(ci, cj, 3) > 0.08 + 0.6 * forest) return null;
-  const h = terrainHeight(x, z);
-  if (h < 2.5 || h > 95) return null;
-  if (Math.abs(terrainHeight(x + 5, z) - h) > 6 || Math.abs(terrainHeight(x, z + 5) - h) > 6) return null;
-  return {
-    x,
-    z,
-    h,
-    scale: 0.8 + 0.9 * hash2(ci, cj, 4),
-    stretch: 0.9 + 0.3 * hash2(ci, cj, 6),
-    turn: hash2(ci, cj, 5) * Math.PI * 2,
-    shade: 0.85 + 0.3 * hash2(ci, cj, 9),
-    pine: hash2(ci, cj, 8) < 0.3,
-    blossom: hash2(ci, cj, 10) > 0.72,
-  };
 }

@@ -1,5 +1,6 @@
 import './style.css';
 import { animalById } from './animals';
+import { AirEngine } from './audio/air';
 import { MusicEngine } from './audio/music';
 import * as focus from './focus';
 import { initialFlight, stepFlight, type FlightInput, type FlightState } from './flight';
@@ -7,6 +8,7 @@ import { Hud } from './hud';
 import { periodName } from './rules/time';
 import { resolveSeason } from './rules/season';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { StatsReadout } from './statsReadout';
 import { World } from './world/scene';
 import { surfaceHeight } from './world/terrain';
 
@@ -16,8 +18,10 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const settings: Settings = loadSettings();
 const canvas = $<HTMLCanvasElement>('sky');
 const music = new MusicEngine();
+const air = new AirEngine();
 music.preset(settings.music);
 music.setVolume(settings.volume_percent);
+air.setVolume(settings.volume_percent);
 
 let world: World;
 try {
@@ -100,6 +104,7 @@ const hud = new Hud($('hud'), settings, {
   onVolume(percent) {
     settings.volume_percent = percent;
     music.setVolume(percent);
+    air.setVolume(percent);
     persist();
   },
   onFocusMinutes(minutes) {
@@ -137,6 +142,7 @@ window.setInterval(() => {
 
 window.addEventListener('keydown', (e) => {
   music.unlock();
+  air.unlock();
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const action = KEY_ACTIONS[e.code];
   if (action) {
@@ -152,7 +158,10 @@ window.addEventListener('keyup', (e) => {
   if (action) keys.delete(action);
 });
 window.addEventListener('blur', () => keys.clear());
-window.addEventListener('pointerdown', () => music.unlock());
+window.addEventListener('pointerdown', () => {
+  music.unlock();
+  air.unlock();
+});
 
 // ── Label ───────────────────────────────────────────────────────────────────
 const labelEl = $('scene-label');
@@ -174,6 +183,9 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+/** `?stats` in the address shows triangles, draw calls and frame time, for checking the smoothness budget. */
+const stats = new URLSearchParams(location.search).has('stats') ? new StatsReadout() : undefined;
+
 let raf = 0;
 let last = 0;
 let labelClock = 0;
@@ -185,9 +197,11 @@ function frame(ts: number): void {
   last = ts;
   const dt = Math.min(elapsed / 1000, 0.1);
   const input = inputNow();
-  flight = stepFlight(flight, input, { speed: world.speed }, surfaceHeight, dt);
+  flight = stepFlight(flight, input, surfaceHeight, dt);
   world.update(dt, flight, { time: settings.time, season: settings.season, view: settings.view, animal: settings.bird }, new Date(), input.effort);
   world.render();
+  air.update(dt, world.airState(flight));
+  if (stats) stats.frame(elapsed, world.frameInfo);
   labelClock += dt;
   if (labelClock > 2 && Math.abs(shownHour - world.shownHour) > 0.02) {
     labelClock = 0;
@@ -204,5 +218,9 @@ function stopLoop(): void {
   cancelAnimationFrame(raf);
   raf = 0;
 }
-document.addEventListener('visibilitychange', () => (document.hidden ? stopLoop() : startLoop()));
+document.addEventListener('visibilitychange', () => {
+  air.setPaused(document.hidden);
+  if (document.hidden) stopLoop();
+  else startLoop();
+});
 if (!document.hidden) startLoop();

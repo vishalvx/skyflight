@@ -6,58 +6,71 @@
 export interface AnimalDef {
   id: string;
   label: string;
-  /** Cruise speed in world units per second. */
-  speed: number;
   /** Wing length from shoulder to tip, in world units. */
   wingSpan: number;
   /** Extra neck length in units; 0 for a short neck. */
   neck: number;
-  /** Flaps per second. */
+  /** Flaps per second of the procedural stand-in and of the first-person wings. */
   flapRate: number;
   /** 0 flaps constantly, 1 glides most of the time. */
   glide: number;
+  /** How far behind the bird the third-person camera sits, in metres; longer-bodied birds need more room to fit the frame. */
+  follow: number;
   tail: 'fork' | 'short' | 'fan';
   colors: { body: string; belly: string; beak: string; head?: string; wingTip?: string; wing: string };
+  /** The textured model file in public/models, loaded only while this animal is the one flown. */
+  model: {
+    file: string;
+    /** Wing tip to wing tip of the model as authored, with the wings fully out, in the model's own units. */
+    span: number;
+    /** Seconds into the flap clip where the wings are fully out and level: the pose held in a glide. */
+    glideTime: number;
+    /** Turn about the vertical axis, in radians, so the beak points down the flight direction. */
+    yaw: number;
+  };
 }
 
 export const ANIMALS: readonly AnimalDef[] = [
   {
-    id: 'swallow',
-    label: 'Swallow',
-    speed: 44,
-    wingSpan: 6.2,
+    id: 'hawk',
+    follow: 12,
+    label: 'Hawk',
+    wingSpan: 8,
     neck: 0,
-    flapRate: 7,
-    glide: 0.45,
-    tail: 'fork',
-    colors: { body: '2c3a66', belly: 'f1e9dc', beak: '2a2a2a', wing: '4a5c9e' },
-  },
-  {
-    id: 'crane',
-    label: 'Crane',
-    speed: 34,
-    wingSpan: 8.6,
-    neck: 2.6,
-    flapRate: 2.4,
-    glide: 0.5,
-    tail: 'short',
-    colors: { body: 'f2f2ee', belly: 'e8e8e2', beak: 'c98a3a', wing: 'f6f6f2', wingTip: '2b2b2b' },
+    flapRate: 2.6,
+    glide: 0.55,
+    tail: 'fan',
+    colors: { body: '7a4a26', belly: 'd8c08a', beak: '2a2a2a', head: '9a9a98', wing: '6f4524', wingTip: '3b2a1c' },
+    model: { file: 'bird-hawk', span: 4.65, glideTime: 0.2, yaw: 0 },
   },
   {
     id: 'eagle',
+    follow: 13,
     label: 'Eagle',
-    speed: 38,
     wingSpan: 10,
     neck: 0,
     flapRate: 1.8,
     glide: 0.75,
     tail: 'fan',
-    colors: { body: '6a4727', belly: '5a3d22', beak: 'e7b52c', head: 'f3efe6', wing: '7a5530', wingTip: '3d2914' },
+    colors: { body: '3a2a1f', belly: '3a2a1f', beak: 'e7b52c', head: 'f3efe6', wing: '3a2a1f', wingTip: '221810' },
+    model: { file: 'bird-eagle', span: 218, glideTime: 0.13, yaw: Math.PI },
+  },
+  {
+    id: 'parrot',
+    follow: 17,
+    label: 'Parrot',
+    wingSpan: 6,
+    neck: 0,
+    flapRate: 4,
+    glide: 0.3,
+    tail: 'fork',
+    colors: { body: 'c8321f', belly: 'd8442a', beak: 'e8e1d0', head: 'c8321f', wing: '2f6fa8', wingTip: '1f4f86' },
+    model: { file: 'bird-parrot', span: 103.6, glideTime: 0.26, yaw: Math.PI },
   },
 ];
 
 export type AnimalId = string;
-export const DEFAULT_ANIMAL: AnimalId = 'swallow';
+export const DEFAULT_ANIMAL: AnimalId = 'hawk';
 
 export function animalById(id: string): AnimalDef {
   return ANIMALS.find((a) => a.id === id) ?? ANIMALS[0]!;

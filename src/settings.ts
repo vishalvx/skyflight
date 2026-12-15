@@ -22,7 +22,7 @@ export interface Settings {
 /** First-visit values, as the prototype settings chosen on the plan. */
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   view: 'tpp',
-  bird: 'swallow',
+  bird: 'hawk',
   time: 'auto',
   season: 'auto',
   music: 'off',

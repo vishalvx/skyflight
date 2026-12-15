@@ -1,10 +1,14 @@
-import { Group, MathUtils, PerspectiveCamera, Quaternion, Euler, Matrix4, Scene, Vector3, WebGLRenderer } from 'three';
+import { Euler, Group, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three';
 import { animalById, type AnimalDef } from '../animals';
-import { forwardOf, type FlightState } from '../flight';
+import { forwardOf, GLIDE_SPEED, type FlightState } from '../flight';
 import { resolveSeason, seasonEffects, PALETTES, type Season, type SeasonSetting } from '../rules/season';
 import { easeHour, nightness, resolveHour, type TimeSetting } from '../rules/time';
 import type { ViewMode } from '../settings';
 import { buildBird, buildWings, wingPose, type BirdModel, type WingRig } from './birdModel';
+import { loadGlbBird, wingMotion, type GlbBird } from './glbBird';
+import { flattenStatic, loadModel } from './models';
+import type { AirState } from '../audio/air';
+import { Nature } from './nature';
 import { blendPalette, Landscape } from './landscape';
 import { SeasonParticles } from './particles';
 import { Sky } from './sky';
@@ -37,7 +41,10 @@ export class World {
   private readonly sky = new Sky();
   private readonly land = new Landscape();
   private readonly particles = new SeasonParticles();
+  readonly nature: Nature;
   private bird!: BirdModel;
+  /** The textured model of the animal being flown, once it has loaded; until then the plain built bird flies. */
+  private glb: GlbBird | undefined;
   private animal!: AnimalDef;
   private viewWings!: WingRig;
   private readonly viewGroup = new Group();
@@ -50,6 +57,9 @@ export class World {
   private viewBlend = 0;
   private camYaw = 0;
   private clock = 0;
+  private flapHz = 1;
+  private flapAmount = 0;
+  private groundBelow = 0;
   private pixelScale = 800;
 
   constructor(canvas: HTMLCanvasElement, inputs: WorldInputs, now: Date) {
@@ -57,37 +67,49 @@ export class World {
     // A softer pixel ratio keeps a tab left open for hours light on the graphics chip.
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.scene.fog = this.sky.fog;
-    this.scene.add(this.sky.group, this.land.group, ...Object.values(this.particles.systems).map((s) => s.points));
+    this.nature = new Nature(this.renderer);
+    this.scene.add(this.sky.group, this.land.group, this.nature.group, ...Object.values(this.particles.systems).map((s) => s.points));
     this.scene.add(this.camera);
     this.camera.add(this.viewGroup);
     this.hour = resolveHour(inputs.time, now);
     this.season = resolveSeason(inputs.season, now);
     this.paletteFrom = this.paletteTo = PALETTES[this.season];
-    this.land.setPalette(PALETTES[this.season], this.season);
+    this.land.setPalette(PALETTES[this.season]);
+    this.nature.setSeason(this.season);
     this.viewBlend = inputs.view === 'fpp' ? 1 : 0;
     this.setAnimal(inputs.animal);
+    void loadModel('cloud').then((g) => this.sky.setCloudShape(flattenStatic(g.scene, 1))).catch(() => undefined);
     this.resize(canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight);
   }
 
   setAnimal(id: string): void {
     if (this.bird) this.scene.remove(this.bird.group);
-    this.animal = animalById(id);
-    this.bird = buildBird(this.animal);
+    if (this.glb) this.scene.remove(this.glb.group);
+    this.glb = undefined;
+    const def = animalById(id);
+    this.animal = def;
+    this.bird = buildBird(def);
     this.bird.group.rotation.order = 'YXZ';
     this.scene.add(this.bird.group);
     if (this.viewWings) this.viewGroup.remove(this.viewWings.group);
-    this.viewWings = buildWings(this.animal, VIEW_WING_SWEEP, VIEW_SHOULDER);
+    this.viewWings = buildWings(def, VIEW_WING_SWEEP, VIEW_SHOULDER);
     this.viewGroup.add(this.viewWings.group);
     this.layoutViewWings();
+    // Only the bird being flown is fetched; the plain built bird stands in until it arrives or if it cannot load.
+    void loadGlbBird(def)
+      .then((glb) => {
+        if (this.animal !== def) return;
+        glb.group.rotation.order = 'YXZ';
+        this.glb = glb;
+        this.scene.remove(this.bird.group);
+        this.scene.add(glb.group);
+      })
+      .catch(() => undefined);
   }
 
   /** The hour of day currently drawn, which glides toward the chosen time. */
   get shownHour(): number {
     return this.hour;
-  }
-
-  get speed(): number {
-    return this.animal.speed;
   }
 
   resize(w: number, h: number): void {
@@ -131,28 +153,37 @@ export class World {
     this.setSeasonTarget(inputs.season, now);
 
     if (this.paletteT < 1) this.paletteT = Math.min(1, this.paletteT + dt / SEASON_FADE_SECONDS);
-    this.land.setPalette(blendPalette(this.paletteFrom, this.paletteTo, ease(this.paletteT)), this.season);
+    this.land.setPalette(blendPalette(this.paletteFrom, this.paletteTo, ease(this.paletteT)));
+    this.nature.setSeason(this.season);
 
     // Bird
-    const b = this.bird.group;
+    const b = this.glb ? this.glb.group : this.bird.group;
     b.position.set(flight.x, flight.y, flight.z);
     b.rotation.set(flight.pitch, flight.yaw, flight.roll);
     const pose = wingPose(this.animal, this.clock, climbEffort);
-    this.bird.wings.pose(pose.lift, pose.bend);
+    const motion = wingMotion(this.animal, this.clock, flight.pitch, climbEffort);
+    if (this.glb) this.glb.update(dt, motion);
+    else this.bird.wings.pose(pose.lift, pose.bend);
+    this.flapHz = this.glb ? motion.rate / this.glb.beatSeconds : this.animal.flapRate;
+    this.flapAmount = motion.flap;
     // Seen from the head the wings hang below the line of sight with a smaller beat, so their tops show.
     this.viewWings.pose(pose.lift * 0.5 - 0.1, pose.bend * 0.6);
+
+    this.groundBelow = surfaceHeight(flight.x, flight.z);
 
     // Camera between third person (0) and first person (1)
     const target = inputs.view === 'fpp' ? 1 : 0;
     this.viewBlend += Math.sign(target - this.viewBlend) * Math.min(Math.abs(target - this.viewBlend), dt / 0.9);
     this.placeCamera(flight, dt);
 
-    this.bird.group.visible = this.viewBlend < 0.82;
+    b.visible = this.viewBlend < 0.82;
     this.viewGroup.visible = this.viewBlend > 0.8;
 
     const cam = this.camera.position;
     this.sky.update(this.hour, cam.x, cam.y, cam.z, dt);
     this.land.update(cam.x, cam.z);
+    this.nature.setLight(this.sky.lightLevel);
+    this.nature.update(cam.x, cam.z);
     this.particles.update(seasonEffects(this.season, nightness(this.hour)), this.clock, cam.x, cam.y, cam.z, this.pixelScale);
   }
 
@@ -167,7 +198,8 @@ export class World {
     // Third person: trails the heading with a lag, so turns swing the view round.
     this.camYaw += (f.yaw - this.camYaw) * (1 - Math.exp(-2.6 * dt));
     const lag = forwardOf(this.camYaw, f.pitch * 0.35);
-    const eye = this.tmpEye.set(f.x - lag[0] * 16, f.y - lag[1] * 16 + 4.6, f.z - lag[2] * 16);
+    const back = this.animal.follow;
+    const eye = this.tmpEye.set(f.x - lag[0] * back, f.y - lag[1] * back + 0.28 * back, f.z - lag[2] * back);
     const floor = surfaceHeight(eye.x, eye.z) + 4;
     if (eye.y < floor) eye.y = floor;
     const aim = this.tmpAt.set(f.x + lag[0] * 12, f.y + lag[1] * 12 + 1.5, f.z + lag[2] * 12);
@@ -184,7 +216,8 @@ export class World {
     const t = ease(this.viewBlend);
     this.camera.position.lerpVectors(tppPos, fppPos, t);
     this.camera.quaternion.slerpQuaternions(this.qTpp, this.qFpp, t);
-    const fov = TPP_FOV + (FPP_FOV - TPP_FOV) * t;
+    // Faster flight widens the view a little, as if the air were rushing past.
+    const fov = TPP_FOV + (FPP_FOV - TPP_FOV) * t + (f.speed - GLIDE_SPEED) * 0.3;
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -194,5 +227,24 @@ export class World {
 
   render(): void {
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** What the bird is flying through, for the sound of the air. */
+  airState(flight: FlightState): AirState {
+    return {
+      speed: flight.speed,
+      flap: this.flapAmount,
+      flapHz: this.flapHz,
+      height: Math.max(0, flight.y - this.groundBelow),
+      cloud: this.sky.cloudiness,
+      light: this.sky.lightLevel,
+      winter: this.season === 'winter',
+      bird: this.animal.id,
+    };
+  }
+
+  /** What the last drawn frame cost: triangles and draw calls. */
+  get frameInfo(): { triangles: number; calls: number } {
+    return { triangles: this.renderer.info.render.triangles, calls: this.renderer.info.render.calls };
   }
 }
