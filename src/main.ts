@@ -7,6 +7,7 @@ import { Hud } from './hud';
 import { periodName } from './rules/time';
 import { resolveSeason } from './rules/season';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { StatsReadout } from './statsReadout';
 import { World } from './world/scene';
 import { surfaceHeight } from './world/terrain';
 
@@ -174,6 +175,9 @@ function resize(): void {
 window.addEventListener('resize', resize);
 resize();
 
+/** `?stats` in the address shows triangles, draw calls and frame time, for checking the smoothness budget. */
+const stats = new URLSearchParams(location.search).has('stats') ? new StatsReadout() : undefined;
+
 let raf = 0;
 let last = 0;
 let labelClock = 0;
@@ -185,9 +189,10 @@ function frame(ts: number): void {
   last = ts;
   const dt = Math.min(elapsed / 1000, 0.1);
   const input = inputNow();
-  flight = stepFlight(flight, input, { speed: world.speed }, surfaceHeight, dt);
+  flight = stepFlight(flight, input, surfaceHeight, dt);
   world.update(dt, flight, { time: settings.time, season: settings.season, view: settings.view, animal: settings.bird }, new Date(), input.effort);
   world.render();
+  if (stats) stats.frame(elapsed, world.frameInfo);
   labelClock += dt;
   if (labelClock > 2 && Math.abs(shownHour - world.shownHour) > 0.02) {
     labelClock = 0;

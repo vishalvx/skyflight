@@ -24,10 +24,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { moonPosition, nightness, skyAt, sunPosition, type Rgb } from '../rules/time';
 import { hash2 } from './terrain';
 import { lerpRgb, toColor } from './colors';
+import type { StaticModel } from './models';
 
 const DOME_RADIUS = 4000;
 const SKY_DISTANCE = 3400;
-const CLOUD_COUNT = 30;
+export const CLOUD_COUNT = 30;
+/** Lumps in a cloud drawn from the puffy-cloud model: two or three, merged into one mesh. */
+export const MODEL_CLOUD_MAX_LUMPS = 3;
 const CLOUD_RANGE = 3600;
 
 function glowTexture(): CanvasTexture {
@@ -108,6 +111,8 @@ export class Sky {
   private readonly sunLight = new DirectionalLight(0xffffff, 1);
   private readonly moonLight = new DirectionalLight(0x9fb4ff, 0.3);
   private drift = 0;
+  /** How bright the day is, 0 in deep night to 1 at noon; things with light baked into a picture follow it. */
+  lightLevel = 1;
 
   constructor() {
     this.domeMat = new ShaderMaterial({
@@ -151,23 +156,42 @@ export class Sky {
     this.stars.frustumCulled = false;
 
     this.cloudMat = new MeshLambertMaterial({ color: 0xffffff, flatShading: true, fog: true });
-    const blob = new IcosahedronGeometry(1, 0);
     this.clouds = new Group();
+    const blob = new IcosahedronGeometry(1, 0);
     for (let i = 0; i < CLOUD_COUNT; i++) {
-      const parts: BufferGeometry[] = [];
-      const lumps = 4 + Math.floor(hash2(i, 3, 22) * 3);
-      for (let k = 0; k < lumps; k++) {
-        const w = 28 + 30 * hash2(i, k, 23);
-        parts.push(blob.clone().scale(w, w * 0.42, w * 0.8).translate((k - lumps / 2) * 34 + 20 * hash2(i, k, 24), 8 * hash2(i, k, 25), 18 * (hash2(i, k, 26) - 0.5)));
-      }
-      const mesh = new Mesh(mergeGeometries(parts)!, this.cloudMat);
-      mesh.frustumCulled = false;
-      this.clouds.add(mesh);
+      this.clouds.add(new Mesh(this.cloudGeometry(i, blob, 4 + Math.floor(hash2(i, 3, 22) * 3), 0.42), this.cloudMat));
       this.cloudBase.push({ x: hash2(i, 4, 27) * CLOUD_RANGE, y: 250 + 90 * hash2(i, 5, 27), z: hash2(i, 6, 27) * CLOUD_RANGE });
     }
 
     this.group.add(this.dome, this.sun, this.sunGlow, this.moon, this.moonGlow, this.stars, this.clouds, this.hemi, this.sunLight, this.moonLight);
     this.group.add(this.sunLight.target, this.moonLight.target);
+  }
+
+  /** A cloud is a few lumps of `blob` (a shape of radius 1) side by side, merged into one mesh. */
+  private cloudGeometry(i: number, blob: BufferGeometry, lumps: number, flat: number): BufferGeometry {
+    const parts: BufferGeometry[] = [];
+    for (let k = 0; k < lumps; k++) {
+      const w = 28 + 30 * hash2(i, k, 23);
+      parts.push(blob.clone().scale(w, w * flat, w * 0.8).translate((k - lumps / 2) * 34 + 20 * hash2(i, k, 24), 8 * hash2(i, k, 25), 18 * (hash2(i, k, 26) - 0.5)));
+    }
+    return mergeGeometries(parts)!;
+  }
+
+  /** Redraws every cloud from a loaded puffy-cloud model instead of the plain stand-in lumps. */
+  setCloudShape(model: StaticModel): void {
+    const src = model.parts[0]!.geometry;
+    const size = 2 / Math.max(model.width, model.height);
+    const blob = new BufferGeometry();
+    blob.setAttribute('position', src.getAttribute('position').clone());
+    blob.setAttribute('normal', src.getAttribute('normal').clone());
+    if (src.index) blob.setIndex(src.index.clone());
+    blob.translate(0, -model.height / 2, 0).scale(size, size, size);
+    this.cloudMat.flatShading = false;
+    this.cloudMat.needsUpdate = true;
+    this.clouds.children.forEach((c, i) => {
+      (c as Mesh).geometry.dispose();
+      (c as Mesh).geometry = this.cloudGeometry(i, blob, MODEL_CLOUD_MAX_LUMPS - 1 + Math.floor(hash2(i, 3, 22) * 2), 0.6);
+    });
   }
 
   /** Moves the sky, sun, moon, stars, clouds and lights to `hour`, centred on the camera. Fog takes the horizon colour. */
@@ -224,6 +248,7 @@ export class Sky {
     this.fog.far = 980 - 280 * night;
 
     this.drift += dt * 6;
+    this.lightLevel = sky.light;
     const cloudColor = lerpRgb(lerpRgb([0.36, 0.4, 0.58], sky.horizon, 0.3), [1, 1, 1], sky.light * 0.85);
     toColor(cloudColor, this.cloudMat.color);
     toColor(lerpRgb([0, 0, 0], sky.horizon, 0.3 + 0.3 * sky.light), this.cloudMat.emissive);

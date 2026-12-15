@@ -1,0 +1,242 @@
+[
+  {
+    "name": "bird-hawk",
+    "title": "Hawk Lp Rigged",
+    "author": "Sherkiz",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/RkN6MEbP6g",
+    "url": "https://static.poly.pizza/2a7aca61-a8f6-45f6-950e-003d4bfcab45.glb",
+    "tris": 9956
+  },
+  {
+    "name": "bird-eagle",
+    "title": "Flying Eagle",
+    "author": "Google Data Arts Team",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/Ug45M2A4Vv",
+    "url": "https://static.poly.pizza/3b941b1e-c187-44ee-9c32-7b76bb23ebf3.glb",
+    "tris": 626
+  },
+  {
+    "name": "bird-parrot",
+    "title": "Flying Parrot",
+    "author": "Google Data Arts Team",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/3wCiMpao0L",
+    "url": "https://static.poly.pizza/ecfa3ae3-e6f4-4b0b-b570-fd59a259bb50.glb",
+    "tris": 626
+  },
+  {
+    "name": "tree-broadleaf",
+    "title": "Tree",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/qZtx0AHhcy",
+    "url": "https://static.poly.pizza/24cf9df9-435f-408e-971b-640d670ce973.glb",
+    "tris": 6265,
+    "simplify": 0.4
+  },
+  {
+    "name": "tree-broadleaf-b",
+    "title": "Tree",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/QVOop92WmG",
+    "url": "https://static.poly.pizza/2c5938cb-4005-4958-829b-e191be39b3b9.glb",
+    "tris": 3505,
+    "simplify": 0.7
+  },
+  {
+    "name": "tree-autumn",
+    "title": "Autumn Tree",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/2lRubrT6Na",
+    "url": "https://static.poly.pizza/653f3101-2c31-4d15-9e54-3d81aeca345a.glb",
+    "tris": 2950
+  },
+  {
+    "name": "tree-pine",
+    "title": "Pine",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/igSu0cPoBz",
+    "url": "https://static.poly.pizza/712aaefa-ae7f-4cb3-8834-a1b8860df3b2.glb",
+    "tris": 1646
+  },
+  {
+    "name": "tree-pine-b",
+    "title": "Pine",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/79gmlLnweB",
+    "url": "https://static.poly.pizza/082c2026-56af-4e3f-bea7-9ae5de71101f.glb",
+    "tris": 3370,
+    "simplify": 0.6
+  },
+  {
+    "name": "tree-bare",
+    "title": "Dead Tree",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/oM95bD8buf",
+    "url": "https://static.poly.pizza/64d345fd-02d5-44c5-9968-439a8b799acd.glb",
+    "tris": 5802,
+    "simplify": 0.3
+  },
+  {
+    "name": "tree-bare-b",
+    "title": "Dead Tree",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/Mcd2zYqyww",
+    "url": "https://static.poly.pizza/d12c21bd-a5d1-41c9-b370-28e3708e61cc.glb",
+    "tris": 6557,
+    "simplify": 0.3
+  },
+  {
+    "name": "rock-a",
+    "title": "Rock",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/RtLRqYjfMs",
+    "url": "https://static.poly.pizza/87d3dfd2-de47-4b03-b9f1-4c84c2a605b0.glb",
+    "tris": 632
+  },
+  {
+    "name": "rock-b",
+    "title": "Rocks",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/Gl3pcrdnpW",
+    "url": "https://static.poly.pizza/88886889-dca6-4ccc-83f3-aa19ace86743.glb",
+    "tris": 426
+  },
+  {
+    "name": "rock-snow",
+    "title": "Rock Snow",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/eZRzCg5BcR",
+    "url": "https://static.poly.pizza/3d9f39ed-af7d-491a-90a3-957036099b1d.glb",
+    "tris": 118
+  },
+  {
+    "name": "bush",
+    "title": "Bush",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/ooG6CkLyE8",
+    "url": "https://static.poly.pizza/6bbb833e-26cb-4bf9-ae67-a31b98e30bd9.glb",
+    "tris": 360
+  },
+  {
+    "name": "bush-flowers",
+    "title": "Bush with Flowers",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/U1ymDy8tbY",
+    "url": "https://static.poly.pizza/af83abca-9b41-4229-9652-e336a5f5eaba.glb",
+    "tris": 1368,
+    "simplify": 0.6
+  },
+  {
+    "name": "grass-tall",
+    "title": "Tall Grass",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/JSIYtscPmP",
+    "url": "https://static.poly.pizza/83f8e6d6-fa7e-4cd8-a0ef-8c51d0ff4e88.glb",
+    "tris": 326
+  },
+  {
+    "name": "grass-tuft",
+    "title": "Grass",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/UGTOzcO3P2",
+    "url": "https://static.poly.pizza/99357ca2-6364-4990-8d4c-9bc5a1a5e859.glb",
+    "tris": 574
+  },
+  {
+    "name": "flowers",
+    "title": "Flower Group",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/hfPzQAedOe",
+    "url": "https://static.poly.pizza/89f163b2-af28-4dd7-bd09-ed7b80fde2b7.glb",
+    "tris": 755
+  },
+  {
+    "name": "mountain-a",
+    "title": "Mountains",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/w9VBrh7Nz0",
+    "url": "https://static.poly.pizza/37567fee-ed12-4122-a1ae-ffe14b378739.glb",
+    "tris": 2008
+  },
+  {
+    "name": "mountain-b",
+    "title": "Mountain Group",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/a52gSEEq8X",
+    "url": "https://static.poly.pizza/f01e8d13-d978-4d21-8980-d03b907fe362.glb",
+    "tris": 717
+  },
+  {
+    "name": "mountain-c",
+    "title": "Mountain",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/XY4ej3Zg3I",
+    "url": "https://static.poly.pizza/fdad940c-9adb-404a-acd0-bd728e8e3159.glb",
+    "tris": 484
+  },
+  {
+    "name": "mountain-d",
+    "title": "Mountain",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/7HYR2s9JVi",
+    "url": "https://static.poly.pizza/5642bd4a-1742-4025-9700-511a7a55c0b2.glb",
+    "tris": 194
+  },
+  {
+    "name": "mountain-snow-a",
+    "title": "Snow-capped Mountain",
+    "author": "Chris Tarello",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/7aBeXzU1q-x",
+    "url": "https://static.poly.pizza/22ba1964-dbdd-4cb2-8f2c-372b723b6564.glb",
+    "tris": 128
+  },
+  {
+    "name": "mountain-snow-b",
+    "title": "Mountain with Snow",
+    "author": "Matthew Creighton",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/0VBAQNbpNcl",
+    "url": "https://static.poly.pizza/ada06a44-8a78-4cb5-b989-f1abe51ee9d7.glb",
+    "tris": 64
+  },
+  {
+    "name": "cloud",
+    "title": "Cloud",
+    "author": "Quaternius",
+    "licence": "CC0 1.0",
+    "page": "https://poly.pizza/m/KdFNOVn1Gf",
+    "url": "https://static.poly.pizza/d9268957-7e64-408f-8bb7-14125af33081.glb",
+    "tris": 480
+  },
+  {
+    "name": "lilies",
+    "title": "Water lilies",
+    "author": "Poly by Google",
+    "licence": "CC BY 3.0",
+    "page": "https://poly.pizza/m/birD7XV2A44",
+    "url": "https://static.poly.pizza/f10bbac9-bb48-4b19-a8f7-0642cc7190ee.glb",
+    "tris": 816
+  }
+]
