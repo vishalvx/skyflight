@@ -5,9 +5,11 @@ Skyflight draws its birds, trees, rocks, plants, mountains, clouds and water lil
 - **CC0 1.0** (public domain dedication, <https://creativecommons.org/publicdomain/zero/1.0/>): no credit is required; it is given anyway.
 - **CC BY 3.0** (<https://creativecommons.org/licenses/by/3.0/>): used with credit to the author, as listed.
 
-Changes made to every model for this project: the file was shrunk with [glTF-Transform](https://gltf-transform.dev) (textures resized to at most 1024 px and stored as WebP, geometry quantized and meshopt-compressed). Some trees were also reduced to fewer triangles. The models are otherwise as published; they are scaled, tinted by season and, for the cloud and the nature pieces, drawn many times in the scene. Run `npm run models` to rebuild the files in `public/models` from `assets/models.json`.
+Changes made to every model for this project: the file was shrunk with [glTF-Transform](https://gltf-transform.dev) (textures resized to at most 1024 px and stored as WebP, geometry quantized and meshopt-compressed). Some trees were also reduced to fewer triangles. The scenery models are scaled, tinted by season and drawn many times in the scene. Run `npm run models` to rebuild the files in `public/models` from `assets/models.json`.
 
 ## Birds
+
+Skyflight repaints the hawk’s existing color map and adds feather and iris paint to the eagle and parrot’s original moving surfaces. Their flight clips are retained; the eagle and parrot gain an additive head turn for the held Front view. `scripts/paint-birds.mjs` reproduces the paint and head targets from the original models.
 
 | Model | Author | Source | Licence | File |
 | --- | --- | --- | --- | --- |
@@ -55,7 +57,7 @@ Changes made to every model for this project: the file was shrunk with [glTF-Tra
 
 ## Ground and rock textures
 
-Photographed surfaces from [Poly Haven](https://polyhaven.com), used as a fine grain (and, for the ground, a relief map) on top of the hills and mountains. `npm run textures` rebuilds `public/textures` from `assets/textures.json`: each picture is reduced to grey grain at 1024 px and stored as WebP.
+Photographed surfaces from [Poly Haven](https://polyhaven.com), used as a fine grain (and, for the ground, a relief map) on top of the hills and mountains. `npm run textures` rebuilds `public/textures` from `assets/textures.json`: the ground grain is 768 px, the ground relief is 672 px and distant rock grain is 640 px. All three are stored as WebP.
 
 | Texture | Author | Source | Licence | Files |
 | --- | --- | --- | --- | --- |

@@ -12,6 +12,7 @@ import {
   Vector3,
 } from 'three';
 import type { AnimalDef } from '../animals';
+import type { Material } from 'three';
 import { hexRgb, toColor } from './colors';
 
 type V3 = [number, number, number];
@@ -42,8 +43,7 @@ export interface WingRig {
   pose(lift: number, bend: number): void;
 }
 
-/** Both wings of an animal, shoulders at the origin, tips along +/- x. Used on the bird and for the first-person view. */
-export function buildWings(def: AnimalDef, sweepBack = 0, shoulder = 0.5): WingRig {
+function buildWings(def: AnimalDef): WingRig {
   const group = new Group();
   const inner = def.wingSpan * 0.52;
   const outer = def.wingSpan * 0.48;
@@ -58,9 +58,7 @@ export function buildWings(def: AnimalDef, sweepBack = 0, shoulder = 0.5): WingR
 
   for (const side of [-1, 1]) {
     const root = new Group();
-    root.position.set(side * shoulder, 0.1, -0.5);
-    // Mirrored so both wings sweep back (toward +z) by the same angle.
-    root.rotation.y = -side * sweepBack;
+    root.position.set(side * 0.5, 0.1, -0.5);
     const innerGeo = tris([
       [[0, 0, -chord * 0.4], [0, 0, chord * 0.7], [side * inner, 0, -chord * 0.1]],
       [[0, 0, chord * 0.7], [side * inner, 0, chord * 0.5], [side * inner, 0, -chord * 0.1]],
@@ -108,9 +106,8 @@ export function buildWings(def: AnimalDef, sweepBack = 0, shoulder = 0.5): WingR
 
 export interface BirdModel {
   group: Group;
-  /** Parts hidden in the first-person view, where only the viewmodel wings show. */
-  body: Group;
   wings: WingRig;
+  dispose(): void;
 }
 
 export function buildBird(def: AnimalDef): BirdModel {
@@ -135,6 +132,13 @@ export function buildBird(def: AnimalDef): BirdModel {
   const head = new Mesh(new IcosahedronGeometry(0.62, 0), mat(def.colors.head ?? def.colors.body, 0.15));
   head.position.copy(headPos);
   body.add(head);
+  const iris = mat('271c16', 0.2);
+  const eyes = new IcosahedronGeometry(0.081, 0);
+  for (const side of [-1, 1]) {
+    const eye = new Mesh(eyes, iris);
+    eye.position.copy(headPos).add(new Vector3(side * 0.428, 0.12, -0.356));
+    body.add(eye);
+  }
   if (def.neck > 0) {
     const from = new Vector3(0, 0.1, -1.5);
     const dir = headPos.clone().sub(from);
@@ -158,28 +162,20 @@ export function buildBird(def: AnimalDef): BirdModel {
 
   const wings = buildWings(def);
   group.add(body, wings.group);
-  return { group, body, wings };
-}
-
-/** How hard the wings work, 0 (gliding) to 1 (flapping): bursts of flapping between glides, and always while the climb key is held. */
-export function flappingAmount(def: AnimalDef, time: number, effort: number): number {
-  const burst = Math.sin(time * 0.55 + def.flapRate) * 0.5 + 0.5;
-  return Math.min(1, Math.max(effort, smooth((burst - def.glide * 0.8) * 4)));
-}
-
-/**
- * Wing pose of the procedural wings over time. Returns the lift and bend angles for `WingRig.pose`.
- */
-export function wingPose(def: AnimalDef, time: number, effort: number): { lift: number; bend: number } {
-  const flapping = flappingAmount(def, time, effort);
-  const phase = time * def.flapRate * Math.PI * 2;
-  const glideLift = 0.14 + 0.03 * Math.sin(time * 1.1);
-  const lift = glideLift + flapping * (Math.sin(phase) * 0.62 - 0.05);
-  const bend = -0.18 - flapping * 0.4 * Math.sin(phase - 0.9);
-  return { lift, bend };
-}
-
-function smooth(x: number): number {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
+  return {
+    group,
+    wings,
+    dispose() {
+      const materials = new Set<Material>();
+      const geometries = new Set<BufferGeometry>();
+      group.traverse((o) => {
+        const mesh = o as Mesh<BufferGeometry, Material>;
+        if (!mesh.isMesh) return;
+        geometries.add(mesh.geometry);
+        materials.add(mesh.material);
+      });
+      for (const geometry of geometries) geometry.dispose();
+      for (const material of materials) material.dispose();
+    },
+  };
 }

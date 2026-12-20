@@ -216,7 +216,7 @@ export class Sky {
     this.dome.position.set(centerX, centerY, centerZ);
     toColor(sky.top, this.domeMat.uniforms.uTop!.value);
     toColor(sky.horizon, this.domeMat.uniforms.uHorizon!.value);
-    this.fog.color.copy(this.domeMat.uniforms.uHorizon!.value);
+    this.fog.color.copy(this.domeMat.uniforms.uHorizon!.value).lerp(this.domeMat.uniforms.uTop!.value, sky.light * 0.10);
 
     const sd = new Vector3(...sunPos.dir);
     // Warm glow only while the sun is low: strongest near the horizon, gone at midday.
@@ -257,9 +257,9 @@ export class Sky {
     toColor(lerpRgb([0.16, 0.2, 0.2], [0.42, 0.45, 0.32], sky.light), this.hemi.groundColor);
     this.hemi.intensity = 0.8 + 0.9 * sky.light;
 
-    // Fog hides the edge of the drawn world; pulling it in at night keeps dark hills soft.
-    this.fog.near = 120;
-    this.fog.far = 980 - 280 * night;
+    // Start the haze between the near hills, but leave room for separate ridgelines before it goes opaque.
+    this.fog.near = 80;
+    this.fog.far = 1070 - 340 * night;
 
     this.drift += dt * 6;
     this.lightLevel = sky.light;

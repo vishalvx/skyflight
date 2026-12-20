@@ -64,7 +64,7 @@ class FakeContext {
   }
 }
 
-const clear: AirState = { speed: 14, flap: 0, flapHz: 2, height: 80, cloud: 0, light: 1, winter: false, bird: 'hawk' };
+const clear: AirState = { speed: 14, downstroke: 0, height: 80, cloud: 0, light: 1, winter: false, bird: 'hawk' };
 
 /** The gain feeding the wind: the first gain created after the master gain. */
 function windGain(): FakeNode {
@@ -110,17 +110,15 @@ describe('sound of the air', () => {
     expect(windFilter().frequency.value).toBeLessThan(open.tone * 0.5);
   });
 
-  it('makes one soft whoosh per wing beat while flapping, and none while gliding', () => {
-    // At night no birds sing, so every new noise burst is a wing beat.
+  it('starts a sound on the visual downstroke and does not free-run through a quiet glide', () => {
     const night = { ...clear, light: 0 };
     const air = engine();
-    const bursts = () => created.filter((c) => c.kind === 'source').length;
-    const base = bursts();
-    for (let i = 0; i < 150; i++) air.update(1 / 30, { ...night, flap: 0 });
-    expect(bursts() - base).toBe(0);
-    // 3.2 s of flapping at 2 beats a second.
-    for (let i = 0; i < 96; i++) air.update(1 / 30, { ...night, flap: 1 });
-    expect(bursts() - base).toBe(6);
+    const liveBursts = () => started.filter((node) => !node.loop && node.buffer !== null).length;
+    const base = liveBursts();
+    air.update(1 / 30, { ...night, downstroke: 1 });
+    expect(liveBursts() - base).toBe(1);
+    for (let i = 0; i < 150; i++) air.update(1 / 30, night);
+    expect(liveBursts() - base).toBe(1);
   });
 
   it('adds a leaf hiss only when the bird is near the ground', () => {
@@ -137,12 +135,14 @@ describe('sound of the air', () => {
     const master = created.filter((c) => c.kind === 'gain')[0]!.node;
     air.setVolume(0);
     expect(master.gain.value).toBe(0);
+    const n = created.length;
+    air.update(1 / 30, { ...clear, downstroke: 1 });
+    expect(created.length).toBe(n);
     air.setVolume(60);
     expect(master.gain.value).toBeGreaterThan(0);
     air.setPaused(true);
     expect(master.gain.value).toBe(0);
-    const n = created.length;
-    for (let i = 0; i < 300; i++) air.update(1 / 30, { ...clear, flap: 1 });
+    for (let i = 0; i < 300; i++) air.update(1 / 30, { ...clear, downstroke: 1 });
     expect(created.length).toBe(n);
   });
 

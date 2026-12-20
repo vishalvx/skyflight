@@ -18,10 +18,14 @@ function gltfLoader(): GLTFLoader {
 }
 
 /** Fetches a model once; later callers share the same parsed result. A failed fetch is forgotten so a retry can succeed. */
-export function loadModel(name: string): Promise<GLTF> {
+export function loadModel(name: string, first = false): Promise<GLTF> {
   let p = pending.get(name);
   if (!p) {
-    p = gltfLoader().loadAsync(`${MODEL_BASE}${name}.glb`);
+    const url = `${MODEL_BASE}${name}.glb`;
+    p = first ? fetch(url, { priority: 'high' }).then(async (response) => {
+      if (!response.ok) throw new Error(`${name}: ${response.status}`);
+      return gltfLoader().parseAsync(await response.arrayBuffer(), MODEL_BASE);
+    }) : gltfLoader().loadAsync(url);
     p.catch(() => pending.delete(name));
     pending.set(name, p);
   }

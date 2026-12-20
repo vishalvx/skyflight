@@ -15,9 +15,10 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, quantize, simplify, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { paintBird } from './paint-birds.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const cache = join(root, '.model-cache');
+const cache = process.env.SKYFLIGHT_ASSET_CACHE || join(root, '.model-cache');
 const out = join(root, 'public', 'models');
 const manifest = JSON.parse(await readFile(join(root, 'assets', 'models.json'), 'utf8'));
 const only = new Set(process.argv.slice(2));
@@ -38,6 +39,7 @@ for (const m of manifest) {
     await writeFile(raw, Buffer.from(await res.arrayBuffer()));
   }
   const doc = await io.read(raw);
+  await paintBird(doc, m.name);
   const animated = doc.getRoot().listAnimations().length > 0;
   const steps = [dedup(), prune()];
   // Simplifying a skinned or morphing mesh would break its animation, so only static models are reduced.

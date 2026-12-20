@@ -4,10 +4,8 @@ type Window2 = typeof window & { webkitAudioContext?: typeof AudioContext };
 export interface AirState {
   /** Forward speed, metres per second. */
   speed: number;
-  /** 0 when the wings glide, 1 when they flap. */
-  flap: number;
-  /** Wing beats per second. */
-  flapHz: number;
+  /** Strength of a timed downstroke, or 0 between strokes. */
+  downstroke: number;
   /** Metres above the ground or water. */
   height: number;
   /** 0 in clear air, 1 inside a cloud. */
@@ -36,7 +34,6 @@ export class AirEngine {
   private rustleGain: GainNode | null = null;
   private volume = 0.6;
   private paused = false;
-  private flapPhase = 0;
   private nextChirp = 4;
   private nextCall = 20;
   private gust = 0;
@@ -126,11 +123,7 @@ export class AirEngine {
     const low = Math.max(0, 1 - s.height / 35);
     this.rustleGain.gain.setTargetAtTime(low * low * (0.03 + 0.1 * fast) * muffle, now, 0.25);
 
-    this.flapPhase += dt * s.flapHz * s.flap;
-    while (this.flapPhase >= 1) {
-      this.flapPhase -= 1;
-      this.wingBeat(0.22 * s.flap * (0.6 + 0.4 * fast));
-    }
+    if (s.downstroke > 0 && this.volume > 0) this.wingBeat(0.22 * s.downstroke * (0.6 + 0.4 * fast));
 
     this.nextChirp -= dt;
     if (this.nextChirp <= 0) {

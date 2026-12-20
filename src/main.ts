@@ -33,6 +33,10 @@ try {
 
 let flight: FlightState = initialFlight(surfaceHeight);
 const keys = new Set<string>();
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let frontKey = false;
+let frontButton = false;
+let front = false;
 const KEY_ACTIONS: Record<string, 'left' | 'right' | 'up' | 'down'> = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
@@ -120,8 +124,26 @@ const hud = new Hud($('hud'), settings, {
     session = session.status === 'running' ? focus.pause(session, now) : focus.start(session, now);
     renderFocus();
   },
+  onFrontHold(held) {
+    frontButton = held;
+    updateFront();
+  },
 });
 renderFocus();
+
+function updateFront(): void {
+  const held = frontKey || frontButton;
+  if (front === held) return;
+  front = held;
+  hud.syncFront(front);
+  if (front) hideHint();
+  updateLabel();
+}
+
+function cancelFront(): void {
+  frontKey = false;
+  hud.releaseFront();
+}
 
 const hint = $('hint');
 function hideHint(): void {
@@ -151,13 +173,28 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   } else if (e.code === 'KeyV' && !e.repeat) {
     toggleView();
+  } else if (e.code === 'KeyF') {
+    e.preventDefault();
+    if (!e.repeat) {
+      frontKey = true;
+      updateFront();
+    }
+  } else if (e.code === 'Escape' && front) {
+    cancelFront();
   }
 });
 window.addEventListener('keyup', (e) => {
   const action = KEY_ACTIONS[e.code];
   if (action) keys.delete(action);
+  if (e.code === 'KeyF') {
+    frontKey = false;
+    updateFront();
+  }
 });
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => {
+  keys.clear();
+  cancelFront();
+});
 window.addEventListener('pointerdown', () => {
   music.unlock();
   air.unlock();
@@ -168,7 +205,7 @@ const labelEl = $('scene-label');
 let shownHour = -1;
 function updateLabel(): void {
   const now = new Date();
-  const view = settings.view === 'tpp' ? 'Third person' : 'First person';
+  const view = front ? 'Front' : settings.view === 'tpp' ? 'Third person' : 'First person';
   const season = resolveSeason(settings.season, now);
   const period = periodName(world.shownHour);
   shownHour = world.shownHour;
@@ -187,18 +224,18 @@ resize();
 const stats = new URLSearchParams(location.search).has('stats') ? new StatsReadout() : undefined;
 
 let raf = 0;
-let last = 0;
+let last: number | undefined;
 let labelClock = 0;
 
 function frame(ts: number): void {
   raf = requestAnimationFrame(frame);
-  const elapsed = ts - last;
+  const elapsed = last === undefined ? FRAME_MS : ts - last;
   if (elapsed < FRAME_MS - 2) return;
   last = ts;
   const dt = Math.min(elapsed / 1000, 0.1);
   const input = inputNow();
   flight = stepFlight(flight, input, surfaceHeight, dt);
-  world.update(dt, flight, { time: settings.time, season: settings.season, view: settings.view, animal: settings.bird }, new Date(), input.effort);
+  world.update(dt, flight, { time: settings.time, season: settings.season, view: settings.view, animal: settings.bird }, new Date(), input.effort, front, reduceMotion.matches);
   world.render();
   air.update(dt, world.airState(flight));
   if (stats) stats.frame(elapsed, world.frameInfo);
@@ -211,7 +248,7 @@ function frame(ts: number): void {
 
 function startLoop(): void {
   if (raf) return;
-  last = performance.now();
+  last = undefined;
   raf = requestAnimationFrame(frame);
 }
 function stopLoop(): void {
@@ -220,7 +257,10 @@ function stopLoop(): void {
 }
 document.addEventListener('visibilitychange', () => {
   air.setPaused(document.hidden);
-  if (document.hidden) stopLoop();
-  else startLoop();
+  if (document.hidden) {
+    keys.clear();
+    cancelFront();
+    stopLoop();
+  } else startLoop();
 });
 if (!document.hidden) startLoop();
