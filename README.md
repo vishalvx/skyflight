@@ -34,14 +34,15 @@ Once the repository's Pages source is set to **GitHub Actions** (Settings, Pages
 | --- | --- |
 | `←` `→` or `A` `D` | Turn left or right; the bird banks into the turn |
 | `↑` `↓` or `W` `S` | Climb or dive |
-| `V`, or the View buttons | Switch between third person (behind the bird) and first person (through its eyes) with a smooth camera move |
+| `V`, or Third person / First person | Switch between the close follow view and the view through the bird’s eyes. The camera cuts when reduced motion is enabled |
+| Hold `F` or Front | Briefly see the bird from an angle ahead of it. Release to return to the previous view without changing settings |
 | Time of day | **Live** follows your clock, with a smooth sunrise and sunset. **Morning**, **Afternoon**, **Evening**, **Night** are fixed |
 | Season | **Live** follows the month (northern hemisphere). **Spring** petals, **Summer** fireflies at night, **Autumn** leaves and orange trees, **Winter** snow, bare trees and snowy mountains |
 | Music | **Quiet**, **Calm** or **Lofi**, with a volume slider. **Quiet** has no music, only the sound of the air. The sound is made live in the page with Web Audio, so there are no audio files |
-| Bird | Hawk (textured, flaps and glides), eagle or parrot (lower detail) |
+| Bird | Hawk, eagle or parrot, each with its own feather paint and wing rhythm |
 | Focus | Pick 15, 25 or 50 minutes, then Start or Pause. The tab title shows the minutes left, and a soft chime sounds at the end |
 
-With no keys pressed the bird levels out and glides. Flight has basic physics, with no physics engine: speed stays between 9 and 24 m/s and settles at 14 m/s, climbing slows the bird and diving speeds it up, it banks at most 35 degrees into a turn, and a soft pull-up lifts it when it comes within 6 m of the ground or water. It does not collide with trees. The wings flap faster the steeper the climb and hold a glide pose in a dive.
+With no keys pressed the bird levels out and glides. Flight has basic physics, with no physics engine: speed stays between 9 and 24 m/s and settles at 14 m/s, climbing slows the bird and diving speeds it up, it banks at most 35 degrees into a turn, and a soft pull-up lifts it when it comes within 6 m of the ground or water. It does not collide with trees. The model, the feather tips at the edge of first person, and the wing sound follow the same beat. The wings work harder in a climb and ease into a still glide in a dive.
 
 Your choices are saved in the browser and restored on the next visit. Browsers only allow sound after a click or key press, so music chosen in an earlier visit starts at your first one.
 
@@ -61,12 +62,12 @@ Wind rises with speed, the wings whoosh with each beat, leaves hiss when the bir
 - `src/animals.ts` is the list of animals you can fly as. Each is a row of data (wing span, flap rate and the model file with its scale, glide pose and facing); a new animal is another row and another model.
 - `src/world/` is everything drawn: terrain that streams in around the bird, the nature models (`nature.ts`), sky, particles, the bird (`glbBird.ts`) and the camera. Only the bird in use is downloaded.
 - Trees, rocks, bushes, grass and flowers are drawn as instanced meshes: the full model within 300 m and a camera-facing picture of it beyond. Eight mountains ring the horizon.
-- The hills are smooth-shaded with a fine grain and relief from a CC0 photograph, and the mountains carry a rock grain; woods grow in stands with open meadows between.
+- Hills use slope shading, grain and photographed relief. View-distance haze separates the ridges, and trees vary in tone within each season.
 - Add `?stats` to the address to see triangles, draw calls and frame time in the corner. The busiest view is kept under 300,000 triangles.
 - `src/flight.ts` is the flight model, `src/focus.ts` the focus timer, `src/audio/music.ts` the music.
 
 ## Models
 
-The 3D models are free models from [Poly Pizza](https://poly.pizza) (CC0 and CC BY 3.0); [CREDITS.md](CREDITS.md) names each one with its author, link and licence. `assets/models.json` lists them. `npm run models` downloads the originals into `.model-cache/` (not committed) and shrinks each into `public/models/` with [glTF-Transform](https://gltf-transform.dev): textures at most 1024 px as WebP, geometry compressed with meshopt, some trees simplified. The ground and rock textures come from [Poly Haven](https://polyhaven.com) (`npm run textures`). The models and textures together are under 3.5 MB.
+The 3D models are free models from [Poly Pizza](https://poly.pizza) (CC0 and CC BY 3.0); [CREDITS.md](CREDITS.md) names each one with its author, link and licence. `assets/models.json` lists them. `npm run models` downloads the originals into `.model-cache/` (not committed) and shrinks each into `public/models/` with [glTF-Transform](https://gltf-transform.dev): textures at most 1024 px as WebP, geometry compressed with meshopt, some trees simplified. The bird paint is rebuilt from the credited originals, along with the eagle and parrot’s head shapes. The ground and rock textures come from [Poly Haven](https://polyhaven.com) (`npm run textures`). The models and textures together are under 3.5 MB.
 
 Pull requests run a type check, the unit tests and a build. There are no browser end-to-end tests in CI.

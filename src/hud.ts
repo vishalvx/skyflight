@@ -36,6 +36,7 @@ export interface HudHandlers {
   onVolume(percent: number): void;
   onFocusMinutes(minutes: number): void;
   onFocusToggle(): void;
+  onFrontHold(held: boolean): void;
 }
 
 export interface FocusView {
@@ -51,10 +52,15 @@ export class Hud {
   private readonly volume: HTMLInputElement;
   private readonly toggle: HTMLButtonElement;
   private readonly lengths: HTMLButtonElement[] = [];
+  private readonly front = document.createElement('button');
+  private frontPointer: number | undefined;
+  private readonly frontKeys = new Set<string>();
 
   constructor(private readonly root: HTMLElement, settings: Settings, private readonly handlers: HudHandlers) {
+    const view = this.choice('view', 'View', VIEW_OPTIONS);
+    this.attachFront(view);
     root.append(
-      this.choice('view', 'View', VIEW_OPTIONS),
+      view,
       this.choice('time', 'Time of day', TIME_OPTIONS),
       this.choice('season', 'Season', SEASON_OPTIONS),
     );
@@ -95,6 +101,58 @@ export class Hud {
     root.append(focus);
 
     this.sync(settings);
+  }
+
+  private attachFront(view: HTMLElement): void {
+    const button = this.front;
+    button.type = 'button';
+    button.className = 'front';
+    button.textContent = 'Front';
+    button.title = 'Hold to see the bird from the front (F)';
+    button.setAttribute('aria-keyshortcuts', 'F');
+    this.syncFront(false);
+    const reportHold = () => this.handlers.onFrontHold(this.frontPointer !== undefined || this.frontKeys.size > 0);
+    button.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      button.setPointerCapture(event.pointerId);
+      this.frontPointer = event.pointerId;
+      reportHold();
+    });
+    const release = (event: PointerEvent) => {
+      if (this.frontPointer !== event.pointerId) return;
+      this.frontPointer = undefined;
+      reportHold();
+    };
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+    button.addEventListener('keydown', (event) => {
+      if (event.code !== 'Space' && event.code !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) {
+        this.frontKeys.add(event.code);
+        reportHold();
+      }
+    });
+    button.addEventListener('keyup', (event) => {
+      if (!this.frontKeys.delete(event.code)) return;
+      event.preventDefault();
+      reportHold();
+    });
+    button.addEventListener('blur', () => this.releaseFront());
+    view.append(button);
+  }
+
+  syncFront(held: boolean): void {
+    this.front.setAttribute('aria-pressed', String(held));
+  }
+
+  releaseFront(): void {
+    const pointer = this.frontPointer;
+    this.frontPointer = undefined;
+    this.frontKeys.clear();
+    if (pointer !== undefined && this.front.hasPointerCapture(pointer)) this.front.releasePointerCapture(pointer);
+    this.handlers.onFrontHold(false);
   }
 
   private choice(key: 'view' | 'bird' | 'time' | 'season' | 'music', label: string, options: Option[]): HTMLElement {

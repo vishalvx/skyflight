@@ -114,17 +114,28 @@ const up = new Vector3(0, 1, 0);
 class Pool {
   readonly meshes: InstancedMesh[] = [];
   count = 0;
+  readonly reveal = { value: 0 };
 
   constructor(
     readonly model: StaticModel,
     capacity: number,
     parent: Group,
+    rising = false,
   ) {
     for (const p of model.parts) {
       const m = new InstancedMesh(p.geometry, p.material, capacity);
       m.frustumCulled = false;
       m.count = 0;
       m.visible = false;
+      if (rising) {
+        // Reveal at the model's grounded origin without blending or rewriting the instance buffers.
+        p.material.onBeforeCompile = (shader) => {
+          shader.uniforms.uReveal = this.reveal;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uReveal;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= smoothstep(0.0, 1.0, uReveal);');
+        };
+      }
       this.meshes.push(m);
       parent.add(m);
     }
@@ -217,7 +228,9 @@ function treeSite(ci: number, cj: number, camX: number, camZ: number): Site | nu
   if (hash2(ci, cj, 3) > 0.025 + 0.8 * forest) return null;
   const h = terrainHeight(x, z);
   if (h < 2.5 || h > 95) return null;
-  if (Math.abs(terrainHeight(x + 5, z) - h) > 6 || Math.abs(terrainHeight(x, z + 5) - h) > 6) return null;
+  const dx = terrainHeight(x + 5, z) - h;
+  const dz = terrainHeight(x, z + 5) - h;
+  if (Math.abs(dx) > 6 || Math.abs(dz) > 6) return null;
   return {
     x,
     z,
@@ -225,7 +238,7 @@ function treeSite(ci: number, cj: number, camX: number, camZ: number): Site | nu
     dist: Math.hypot(x - camX, z - camZ),
     scale: 0.8 + 0.7 * hash2(ci, cj, 4),
     turn: hash2(ci, cj, 5) * Math.PI * 2,
-    shade: 0.85 + 0.3 * hash2(ci, cj, 9),
+    shade: 0.82 + 0.32 * hash2(ci, cj, 9) + (dx - dz) * 0.015,
     pick: hash2(ci, cj, 11),
     kind: hash2(ci, cj, 8) < 0.3 ? 'pine' : 'broad',
   };
@@ -273,7 +286,8 @@ const tint = new Color();
 const FROST = new Color(0.86, 0.92, 1);
 const SPRING_LEAF = new Color(1.12, 1.12, 0.86);
 function tintFor(file: string, season: Season, shade: number): Color {
-  tint.setRGB(shade, shade, shade);
+  const warmth = file.startsWith('tree-') ? (shade - 0.94) * 0.28 : 0;
+  tint.setRGB(shade + warmth, shade, shade - warmth);
   if (season === 'winter' && file.startsWith('tree-pine')) tint.lerp(FROST, 0.55);
   else if (season === 'winter' && file === 'bush') tint.lerp(FROST, 0.6);
   else if (season === 'spring' && file.startsWith('tree-broadleaf')) tint.multiply(SPRING_LEAF);
@@ -292,6 +306,9 @@ export class Nature {
   private readonly models = new Map<string, StaticModel>();
   private readonly loading = new Set<string>();
   private readonly pools = new Map<string, Pool>();
+  private readonly rising = new Set<Pool>();
+  private smallDelay = 0;
+  private showSmall = false;
   private readonly cardPools = new Map<string, { mesh: InstancedMesh; side: number; count: number }>();
   private readonly mountainPools = new Map<string, Pool>();
   private season: Season = 'summer';
@@ -343,13 +360,14 @@ export class Nature {
     this.dirty = true;
   }
 
-  private pool(file: string, capacity: number, into: Group): Pool | undefined {
+  private pool(file: string, capacity: number, into: Group, rising = false): Pool | undefined {
     let p = this.pools.get(file);
     if (p) return p;
     const model = this.need(file);
     if (!model) return undefined;
-    p = new Pool(model, capacity, into);
+    p = new Pool(model, capacity, into, rising);
     this.pools.set(file, p);
+    if (rising) this.rising.add(p);
     return p;
   }
 
@@ -370,7 +388,19 @@ export class Nature {
     return c;
   }
 
-  update(x: number, z: number): void {
+  update(x: number, z: number, dt: number, birdReady: boolean): void {
+    if (!this.showSmall) {
+      this.smallDelay += dt;
+      // A failed or slow bird download must not leave the ground bare.
+      if ((birdReady && this.smallDelay > 0.1) || this.smallDelay > 0.5) {
+        this.showSmall = true;
+        this.dirty = true;
+      }
+    }
+    for (const pool of this.rising) {
+      pool.reveal.value = Math.min(1, pool.reveal.value + dt / 0.4);
+      if (pool.reveal.value === 1) this.rising.delete(pool);
+    }
     this.ring.position.set(x, 0, z);
     const cx = Math.round(x / TREE_CELL);
     const cz = Math.round(z / TREE_CELL);
@@ -428,7 +458,21 @@ export class Nature {
     // Models still loading are asked for now, so the cards and instances appear as soon as they arrive.
     for (const kind of ['broad', 'pine'] as const) for (const f of SETS[kind][season]) this.need(f);
 
-    // Rocks, bushes, grass and flowers close to the bird.
+    if (this.showSmall) {
+      this.buildSmall(season, camX, camZ);
+      this.placeLilies(camX, camZ);
+    }
+    for (const p of this.pools.values()) p.end();
+    for (const c of this.cardPools.values()) {
+      c.mesh.count = c.count;
+      c.mesh.visible = c.count > 0;
+      c.mesh.instanceMatrix.needsUpdate = true;
+      if (c.mesh.instanceColor) c.mesh.instanceColor.needsUpdate = true;
+    }
+    this.buildMountains();
+  }
+
+  private buildSmall(season: Season, camX: number, camZ: number): void {
     const sx = Math.round(camX / SMALL_CELL);
     const sz = Math.round(camZ / SMALL_CELL);
     const small: Site[] = [];
@@ -448,7 +492,7 @@ export class Nature {
       const files = SETS[s.kind][season];
       if (files.length === 0) continue;
       const file = files[Math.min(files.length - 1, Math.floor(s.pick * files.length))]!;
-      const pool = this.pool(file, CAP[s.kind], this.near);
+      const pool = this.pool(file, CAP[s.kind], this.near, true);
       if (!pool || smallTriangles + pool.model.triangles > SMALL_TRIANGLE_BUDGET) continue;
       pool.add(place(s.x, s.h - 0.05, s.z, s.turn, s.scale), tintFor(file, season, s.shade));
       smallTriangles += pool.model.triangles;
@@ -456,23 +500,12 @@ export class Nature {
       this.stats.small++;
     }
     for (const kind of ['rock', 'bush', 'grass', 'flower'] as const) for (const f of SETS[kind][season]) this.need(f);
-
-    this.placeLilies(camX, camZ);
-
-    for (const p of this.pools.values()) p.end();
-    for (const c of this.cardPools.values()) {
-      c.mesh.count = c.count;
-      c.mesh.visible = c.count > 0;
-      c.mesh.instanceMatrix.needsUpdate = true;
-      if (c.mesh.instanceColor) c.mesh.instanceColor.needsUpdate = true;
-    }
-    this.buildMountains();
   }
 
   private placeLilies(camX: number, camZ: number): void {
     // Ponds are ice in winter, so no pads float on them.
     if (this.season === 'winter') return;
-    const pool = this.pool('lilies', CAP.lily, this.near);
+    const pool = this.pool('lilies', CAP.lily, this.near, true);
     if (!pool) return;
     const lx = Math.round(camX / LILY_CELL);
     const lz = Math.round(camZ / LILY_CELL);

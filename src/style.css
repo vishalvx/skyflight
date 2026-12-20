@@ -50,6 +50,7 @@ kbd { font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 5px; back
 }
 .group button:hover { opacity: 1; background: rgba(255, 255, 255, 0.16); }
 .group button:focus-visible { box-shadow: 0 0 0 1.5px #fff; }
+.group button.front { touch-action: none; user-select: none; }
 .group button[aria-pressed='true'] { background: var(--pill-on); color: var(--ink); opacity: 1; }
 .group input[type='range'] { width: 70px; margin: 0 8px 0 6px; accent-color: #fff; }
 
